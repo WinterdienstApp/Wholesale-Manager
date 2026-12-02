@@ -1,0 +1,1 @@
+{ "crons": [{ "path": "/api/lexware/sync?trigger=schedule", "schedule": "*/15 * * * *" }] }
