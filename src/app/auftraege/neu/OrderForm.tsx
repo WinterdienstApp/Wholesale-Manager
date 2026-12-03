@@ -10,8 +10,8 @@ interface Line { productId: string; qty: string; priceNet: string; discountPct: 
 const toNum = (s: string) => Number((s || "0").replace(",", "."));
 const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
 
-export function OrderForm({ customers, products, addresses, initialCustomer, initialLines, overdue, action }: {
-  customers: Customer[]; products: Product[]; addresses: Addr[]; initialCustomer?: string; initialLines?: Line[]; overdue: string[];
+export function OrderForm({ customers, products, addresses, initialCustomer, initialLines, initialDate, overdue, action }: {
+  customers: Customer[]; products: Product[]; addresses: Addr[]; initialCustomer?: string; initialLines?: Line[]; initialDate?: string; overdue: string[];
   action: (f: FormData) => void;
 }) {
   const [customerId, setCustomerId] = useState(initialCustomer ?? "");
@@ -25,7 +25,8 @@ export function OrderForm({ customers, products, addresses, initialCustomer, ini
     setLines((ls) => ls.map((x, j) => (j === i ? { ...x, priceNet: r.priceNet == null ? "" : String(Number(r.priceNet).toFixed(2)).replace(".", ","), hint: r.label } : x)));
   }
   useEffect(() => {
-    lines.forEach((l, i) => l.productId && suggest(i, l, true));
+    // beim Kundenwechsel neu vorschlagen – außer von Hand gesetzte oder diktierte Preise
+    lines.forEach((l, i) => l.productId && suggest(i, l, l.hint !== "von Hand" && l.hint !== "aus Sprachauftrag"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customerId]);
 
@@ -86,7 +87,7 @@ export function OrderForm({ customers, products, addresses, initialCustomer, ini
             {addresses.filter((a) => a.customer_id === customerId).map((a) => <option key={a.id} value={a.id}>{a.label ?? ""} {a.street}, {a.city}</option>)}
           </select>
         </label>
-        <label className="block text-sm"><span className="mb-1 block font-medium">Wunschtermin</span><input type="date" name="requested_date" className={input} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">Wunschtermin</span><input type="date" name="requested_date" defaultValue={initialDate} className={input} /></label>
         <label className="block text-sm"><span className="mb-1 block font-medium">Auftragsrabatt %</span><input name="discount_pct" inputMode="decimal" className={input} /></label>
         <label className="block text-sm"><span className="mb-1 block font-medium">Lieferkosten netto €</span><input name="delivery_fee_net" inputMode="decimal" className={input} /></label>
       </div>

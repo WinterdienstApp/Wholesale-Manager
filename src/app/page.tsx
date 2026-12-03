@@ -28,7 +28,6 @@ export default async function Dashboard() {
       <p className="text-sm opacity-70">Hallo{me?.name ? ` ${me.name}` : ""}!</p>
       <section className="flex flex-col items-center gap-3 rounded-2xl bg-white p-6 shadow-sm dark:bg-cocoa-800">
         <VoiceButton />
-        <p className="text-center text-sm opacity-70">Antippen und Bestellung sprechen (Auswertung folgt in Lieferstufe 3).</p>
       </section>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {tiles.map(([href, label, v]) => (
@@ -38,7 +37,7 @@ export default async function Dashboard() {
         ))}
       </section>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["/auftraege/neu", "+ Auftrag"], ["/kunden/neu", "+ Kunde"], ["/einkauf/wareneingang/neu", "+ Wareneingang"], ["/lager/anfangsbestand", "Anfangsbestand"]].map(([href, label]) => (
+        {[["/auftraege/neu", "+ Auftrag"], ["/assistent", "Assistent / Tagesabschluss"], ["/einkauf/wareneingang/neu", "+ Wareneingang"], ["/auswertungen", "Auswertungen"]].map(([href, label]) => (
           <Link key={href} href={href} className="rounded-xl bg-cocoa-600 p-4 text-center font-medium text-white shadow-sm hover:bg-cocoa-800">{label}</Link>
         ))}
       </section>

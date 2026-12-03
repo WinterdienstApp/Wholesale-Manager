@@ -17,7 +17,7 @@ export default async function Einkauf({ searchParams }: { searchParams: Promise<
   ]);
   return (
     <div className="space-y-4">
-      <PageTitle actions={<><Link href="/einkauf/wareneingang/neu" className={btn.primary}>+ Wareneingang</Link><Link href="/einkauf/bestellung/neu" className={btn.secondary}>+ Einkaufsbestellung</Link></>}>Einkauf (vertraulich)</PageTitle>
+      <PageTitle actions={<><Link href="/einkauf/wareneingang/neu" className={btn.primary}>+ Wareneingang</Link><Link href="/einkauf/bestellung/neu" className={btn.secondary}>+ Einkaufsbestellung</Link><Link href="/einkauf/preisvergleich" className={btn.secondary}>Preisvergleich</Link></>}>Einkauf (vertraulich)</PageTitle>
       <ErrorBox msg={sp.fehler} />
       <InfoBox msg={sp.info} />
       <Card title="Wareneingänge">

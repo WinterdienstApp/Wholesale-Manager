@@ -4,6 +4,8 @@ import { currentUser, userClient } from "@/lib/server";
 import { Badge, Card, ErrorBox, Field, InfoBox, PageTitle, Select, btn, date, dateTime, money, ORDER_STATUS } from "@/lib/ui";
 import { addAddress, addVisit, deleteAddress, reorderLast, updateCustomer } from "../actions";
 import { CustomerFields } from "../CustomerFields";
+import { loadSales } from "@/lib/insights";
+import { profitBy } from "@/domain/analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +25,12 @@ export default async function Kundenakte({ params, searchParams }: { params: Pro
     db.from("invoice_drafts").select("id, lexware_voucher_number, lexware_status, total_gross, open_amount, due_date, state, orders!inner(customer_id)").eq("orders.customer_id", id).order("created_at", { ascending: false }).limit(20),
     db.from("customer_stats").select("*").eq("customer_id", id).single(),
   ]);
+  const now = new Date();
+  const sixAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1)).toISOString().slice(0, 10);
+  const sales = (await loadSales(db, sixAgo)).filter((x) => x.customerId === id);
+  const months = Array.from({ length: 6 }, (_, i) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1)).toISOString().slice(0, 7));
+  const perMonth = months.map((m) => ({ m, ...(profitBy(sales.filter((x) => x.date.slice(0, 7) === m), () => "x")[0] ?? { revenue: 0, grossProfit: 0, unknownShare: 0, marginPct: null }) }));
+  const maxRev = Math.max(1, ...perMonth.map((p) => p.revenue));
   const openInvoices = (invoices ?? []).filter((i) => i.lexware_status === "open" || i.lexware_status === "overdue");
   const overdue = (invoices ?? []).filter((i) => i.lexware_status === "overdue" || (i.lexware_status === "open" && i.due_date && i.due_date < new Date().toISOString().slice(0, 10)));
   const orderSum = (o: { order_lines: { qty_units: number; price_net: number; discount_pct: number }[] }) => o.order_lines.reduce((a, l) => a + l.qty_units * l.price_net * (1 - l.discount_pct / 100), 0);
@@ -110,6 +118,22 @@ export default async function Kundenakte({ params, searchParams }: { params: Pro
         </Card>
       )}
 
+      <Card title="Umsatzentwicklung (6 Monate, geliefert)">
+        <div className="flex h-28 items-end gap-2">
+          {perMonth.map((p) => (
+            <div key={p.m} className="flex flex-1 flex-col items-center gap-1 text-[10px]">
+              <span>{p.revenue ? money(p.revenue).replace(/,\d\d\s/, " ") : ""}</span>
+              <div className="w-full rounded-t bg-cocoa-600" style={{ height: `${Math.max(2, (p.revenue / maxRev) * 80)}px` }} />
+              <span className="opacity-60">{new Date(p.m + "-01").toLocaleDateString("de-DE", { month: "short" })}</span>
+            </div>
+          ))}
+        </div>
+        {me?.can("purchasing.read") && (() => {
+          const [t] = profitBy(sales, () => "x");
+          return t ? <p className="text-sm">Rohertrag 6 Monate: <b>{money(t.grossProfit)}</b>{t.marginPct != null ? ` (${t.marginPct.toFixed(1)} %)` : ""}{t.unknownShare > 0 ? ` – ${(t.unknownShare * 100).toFixed(0)} % des Umsatzes ohne bekannten Einstand` : ""}</p> : null;
+        })()}
+      </Card>
+
       <Card title="Bestellhistorie">
         <ul className="divide-y divide-cocoa-100 text-sm">
           {(orders ?? []).map((o) => (
@@ -122,7 +146,7 @@ export default async function Kundenakte({ params, searchParams }: { params: Pro
           ))}
           {!orders?.length && <li className="py-2 opacity-60">Noch keine Bestellungen.</li>}
         </ul>
-        {me?.can("purchasing.read") && <p className="text-xs opacity-60">Gewinn je Kunde erscheint in den Auswertungen (Lieferstufe 3).</p>}
+
       </Card>
 
       <Card title="Besuche & Kontakte">

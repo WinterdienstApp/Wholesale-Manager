@@ -17,6 +17,9 @@ const NAV = [
   ["/lager", "Lager"],
   ["/einkauf", "Einkauf"],
   ["/rechnungen", "Rechnungen"],
+  ["/auswertungen", "Auswertungen"],
+  ["/finanzen", "Finanzen"],
+  ["/assistent", "Assistent"],
   ["/einstellungen/lexware", "Lexware"],
   ["/einstellungen/benutzer", "Einstellungen"],
 ] as const;
