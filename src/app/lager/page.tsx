@@ -30,7 +30,7 @@ export default async function Lager({ searchParams }: { searchParams: Promise<{ 
 
   return (
     <div className="space-y-4">
-      <PageTitle actions={<><Link href="/lager/anfangsbestand" className={btn.primary}>Anfangsbestand erfassen</Link><Link href="/lager/import" className={btn.secondary}>CSV-Import</Link><Link href="/lager/prognose" className={btn.secondary}>Prognose</Link></>}>Lager</PageTitle>
+      <PageTitle actions={<><Link href="/lager/anfangsbestand" className={btn.primary}>Anfangsbestand erfassen</Link><Link href="/lager/import" className={btn.secondary}>CSV-Import</Link><Link href="/lager/prognose" className={btn.secondary}>Prognose</Link><Link href="/lager/standorte" className={btn.secondary}>Standorte</Link></>}>Lager</PageTitle>
       <ErrorBox msg={sp.fehler} />
       <InfoBox msg={sp.info} />
       <Card title="Bestand" actions={me?.can("purchasing.read") && <span className="text-sm">Lagerwert (bekannt): <b>{money(totalValue)}</b></span>}>

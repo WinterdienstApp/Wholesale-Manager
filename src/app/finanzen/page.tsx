@@ -19,7 +19,7 @@ export default async function Finanzen() {
     names(db),
     db.from("deliveries").select("completed_at, outbound_cost_net").gte("completed_at", from),
     db.from("vehicle_costs").select("at, amount_net").gte("at", from),
-    db.from("invoice_drafts").select("open_amount, total_gross, due_date, lexware_status, orders(customer_id)").in("lexware_status", ["open", "overdue"]),
+    db.from("invoice_drafts").select("id, open_amount, total_gross, due_date, lexware_status, lexware_voucher_number, orders(customer_id, customers(company_name, email, contact_last_name))").in("lexware_status", ["open", "overdue"]),
     costs ? db.from("supplier_invoices").select("amount_gross, due_date, paid_at, kind").is("paid_at", null) : Promise.resolve({ data: [] }),
     costs ? db.from("cost_layers").select("units_remaining, landed_per_unit").gt("units_remaining", 0) : Promise.resolve({ data: [] }),
     costs ? db.from("purchase_orders").select("goods_value_net, inbound_transport_cost, expected_at").in("status", ["bestellt", "teilweise_eingegangen"]) : Promise.resolve({ data: [] }),
@@ -84,9 +84,19 @@ export default async function Finanzen() {
       </div>
       <Card title="Offene Rechnungen">
         <ul className="text-sm">
-          {((inv ?? []) as unknown as { due_date: string | null; open_amount: number | null; total_gross: number; lexware_status: string; orders: { customer_id: string } | null }[]).map((r, i) => (
-            <li key={i}>{n.customer.get(r.orders?.customer_id ?? "") ?? "?"}: {money(r.open_amount ?? r.total_gross)} · fällig {date(r.due_date)}{(r.lexware_status === "overdue" || (r.due_date && r.due_date < today)) && <span className="text-red-700"> · überfällig</span>}</li>
-          ))}
+          {((inv ?? []) as unknown as { id: string; due_date: string | null; open_amount: number | null; total_gross: number; lexware_status: string; lexware_voucher_number: string | null; orders: { customer_id: string; customers: { company_name: string; email: string | null; contact_last_name: string | null } } | null }[]).map((r) => {
+            const late = r.lexware_status === "overdue" || (r.due_date && r.due_date < today);
+            const c = r.orders?.customers;
+            const amount = money(r.open_amount ?? r.total_gross);
+            // Erinnerung nur vorbereiten – Versand erst nach deiner Freigabe aus deinem E-Mail-Programm
+            const body = `Guten Tag${c?.contact_last_name ? ` ${c.contact_last_name}` : ""},\n\nbei der Durchsicht unserer Buchhaltung ist uns aufgefallen, dass die Rechnung ${r.lexware_voucher_number ?? ""} über ${amount}${r.due_date ? ` (fällig am ${date(r.due_date)})` : ""} noch offen ist.\n\nSicher ist das nur übersehen worden. Wir bitten um Ausgleich in den nächsten Tagen. Sollte die Zahlung bereits unterwegs sein, betrachten Sie diese Nachricht bitte als gegenstandslos.\n\nMit freundlichen Grüßen`;
+            return (
+              <li key={r.id} className="flex flex-wrap justify-between gap-2 py-1">
+                <span>{c?.company_name ?? "?"}: {amount} · fällig {date(r.due_date)}{late && <span className="text-red-700"> · überfällig</span>}</span>
+                {late && c?.email && <a className="text-xs underline" href={`mailto:${c.email}?subject=${encodeURIComponent(`Zahlungserinnerung Rechnung ${r.lexware_voucher_number ?? ""}`)}&body=${encodeURIComponent(body)}`}>Erinnerung vorbereiten</a>}
+              </li>
+            );
+          })}
           {!inv?.length && <li className="opacity-60">Keine offenen Rechnungen bekannt (Status aus Lexware, Abgleich alle 30 Minuten).</li>}
         </ul>
       </Card>

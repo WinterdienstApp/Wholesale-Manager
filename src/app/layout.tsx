@@ -16,6 +16,7 @@ const NAV = [
   ["/produkte", "Produkte"],
   ["/lager", "Lager"],
   ["/einkauf", "Einkauf"],
+  ["/fahrzeuge", "Fahrzeuge"],
   ["/rechnungen", "Rechnungen"],
   ["/auswertungen", "Auswertungen"],
   ["/finanzen", "Finanzen"],

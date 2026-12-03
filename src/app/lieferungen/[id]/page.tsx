@@ -4,6 +4,7 @@ import { userClient } from "@/lib/server";
 import { Badge, Card, ErrorBox, Field, InfoBox, PageTitle, Select, btn, date, dateTime, money, DELIVERY_METHOD } from "@/lib/ui";
 import { completeDelivery, updateDelivery } from "../actions";
 import { SignaturePad } from "./SignaturePad";
+import { CostCompare } from "./CostCompare";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,11 @@ export default async function Lieferung({ params, searchParams }: { params: Prom
     .eq("id", id)
     .single();
   if (!d) notFound();
+  const [{ data: vehicles }, { data: drivers }] = await Promise.all([
+    db.from("vehicles").select("id, plate, cost_per_km").eq("active", true).order("plate"),
+    db.from("profiles").select("id, full_name").in("role", ["owner", "driver", "warehouse"]).eq("active", true),
+  ]);
+  const veh = (vehicles ?? []).find((v) => v.id === d.vehicle_id);
   const done = ["zugestellt", "abgeholt"].includes(d.status);
   const c = d.orders?.customers;
   const a = d.orders?.customer_delivery_addresses ?? { street: c?.billing_street, zip: c?.billing_zip, city: c?.billing_city };
@@ -24,7 +30,7 @@ export default async function Lieferung({ params, searchParams }: { params: Prom
 
   return (
     <div className="space-y-4">
-      <PageTitle actions={<Link href={`/auftraege/${d.orders?.id}`} className={btn.secondary}>Zum Auftrag {d.orders?.number}</Link>}>
+      <PageTitle actions={<><Link href={`/lieferungen/${id}/druck`} className={btn.secondary}>Lieferschein drucken / PDF</Link><Link href={`/auftraege/${d.orders?.id}`} className={btn.secondary}>Zum Auftrag {d.orders?.number}</Link></>}>
         {DELIVERY_METHOD[d.method]} <Badge tone={done ? "ok" : "warn"}>{d.status}</Badge>
       </PageTitle>
       <ErrorBox msg={sp.fehler} />
@@ -66,9 +72,21 @@ export default async function Lieferung({ params, searchParams }: { params: Prom
               <Field label="Lieferkosten €" name="outbound_cost_net" inputMode="decimal" defaultValue={String(d.outbound_cost_net ?? "")} />
               <Field label="Buchungsnummer Spedition" name="carrier_booking_no" defaultValue={d.carrier_booking_no ?? ""} />
               <Field label="Sendungsnummer" name="tracking_no" defaultValue={d.tracking_no ?? ""} />
+              {d.method === "own" && (
+                <>
+                  <Select label="Fahrzeug" name="vehicle_id" defaultValue={d.vehicle_id ?? ""}><option value="">–</option>{(vehicles ?? []).map((v) => <option key={v.id} value={v.id}>{v.plate}</option>)}</Select>
+                  <Select label="Fahrer" name="driver_id" defaultValue={d.driver_id ?? ""}><option value="">–</option>{(drivers ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}</Select>
+                  <Field label="Strecke km (hin+zurück)" name="distance_km" inputMode="decimal" defaultValue={d.distance_km ?? ""} />
+                </>
+              )}
               <div className="flex items-end"><button className={btn.secondary}>Speichern</button></div>
             </form>
           </Card>
+          {d.method !== "pickup" && (
+            <Card title="Eigene Lieferung oder Spedition?">
+              <CostCompare costPerKm={veh?.cost_per_km ? Number(veh.cost_per_km) : null} km={d.distance_km ? Number(d.distance_km) : null} />
+            </Card>
+          )}
         </>
       )}
     </div>

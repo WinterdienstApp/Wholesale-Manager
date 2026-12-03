@@ -159,3 +159,14 @@ export async function transferInvoice(path: string, draftId: string) {
   revalidatePath(path);
   backWithInfo(path, "Rechnungsentwurf in Lexware angelegt. Finalisieren und Versand erfolgen in Lexware.");
 }
+
+/** Kundenretoure: Ware zurück ins Lager (Grund Pflicht). Gutschrift erfolgt in Lexware. */
+export async function bookReturn(orderId: string, f: FormData) {
+  const path = `/auftraege/${orderId}`;
+  const qty = numOrNull(f.get("qty"));
+  if (!qty || !Number.isInteger(qty)) backWithError(path, "Retourenmenge als ganze Zahl angeben");
+  const { error } = await (await userClient()).rpc("book_return", { p_order_line: str(f.get("order_line_id")), p_qty: qty, p_reason: str(f.get("reason")) ?? "" });
+  if (error) backWithError(path, error);
+  revalidatePath(path);
+  backWithInfo(path, "Retoure gebucht. Bitte in Lexware eine Gutschrift erstellen, falls nötig.");
+}

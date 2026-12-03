@@ -55,3 +55,15 @@ do $$ begin
   raise notice 'OK Wareneinsatz vertraulich';
 end $$;
 reset role;
+-- Lieferstufe 4: Dokumente vertraulich je Art
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001', false);
+insert into documents(kind, file_path, title) values ('lieferantenrechnung','x/1.pdf','RE Lieferant'), ('lieferschein','x/2.pdf','LS Kunde');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  assert (select count(*) from documents) = 1, 'Verkäufer sieht nur Lieferschein';
+  begin insert into documents(kind, file_path) values ('lieferantenrechnung','y.pdf'); raise exception 'FAIL';
+  exception when insufficient_privilege then null; end;
+  raise notice 'OK Dokumente mit Einkaufsbezug vertraulich';
+end $$;
+reset role;

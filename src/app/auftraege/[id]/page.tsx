@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { currentUser, userClient } from "@/lib/server";
 import { Badge, Card, ErrorBox, Field, InfoBox, PageTitle, Select, btn, date, money, num, DELIVERY_METHOD, ORDER_STATUS } from "@/lib/ui";
 import { orderTotals } from "@/domain/pricing";
-import { approveInvoice, cancelOrder, confirmOrder, createDelivery, createInvoiceDraft, transferInvoice } from "../actions";
+import { approveInvoice, bookReturn, cancelOrder, confirmOrder, createDelivery, createInvoiceDraft, transferInvoice } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -146,6 +146,17 @@ export default async function Auftrag({ params, searchParams }: { params: Promis
         )}
         {!canDeliver && o.status === "entwurf" && <p className="text-sm opacity-70">Zum Liefern zuerst bestätigen (reserviert die Ware).</p>}
       </Card>
+
+      {(deliveries ?? []).some((d) => ["zugestellt", "abgeholt"].includes(d.status)) && me?.can("stock.write") && (
+        <Card title="Retoure erfassen">
+          <form action={bookReturn.bind(null, id)} className="grid gap-2 sm:grid-cols-4">
+            <Select label="Position" name="order_line_id">{(lines ?? []).map((l) => <option key={l.id} value={l.id}>{l.products?.sku} {l.products?.name}</option>)}</Select>
+            <Field label="Menge zurück" name="qty" inputMode="numeric" required />
+            <Field label="Grund (Pflicht)" name="reason" required />
+            <div className="flex items-end"><button className={btn.secondary}>Retoure buchen</button></div>
+          </form>
+        </Card>
+      )}
     </div>
   );
 }

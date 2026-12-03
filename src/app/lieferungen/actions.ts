@@ -33,7 +33,11 @@ export async function updateDelivery(deliveryId: string, f: FormData) {
   const db = await userClient();
   const { error } = await db
     .from("deliveries")
-    .update({ status: str(f.get("status")) ?? undefined, planned_date: str(f.get("planned_date")), tracking_no: str(f.get("tracking_no")), carrier_booking_no: str(f.get("carrier_booking_no")), outbound_cost_net: numOrNull(f.get("outbound_cost_net")) ?? 0 })
+    .update({
+      status: str(f.get("status")) ?? undefined, planned_date: str(f.get("planned_date")), tracking_no: str(f.get("tracking_no")), carrier_booking_no: str(f.get("carrier_booking_no")),
+      outbound_cost_net: numOrNull(f.get("outbound_cost_net")) ?? 0,
+      ...(f.has("vehicle_id") ? { vehicle_id: str(f.get("vehicle_id")), driver_id: str(f.get("driver_id")), distance_km: numOrNull(f.get("distance_km")) } : {}),
+    })
     .eq("id", deliveryId);
   if (error) backWithError(`/lieferungen/${deliveryId}`, error);
   revalidatePath(`/lieferungen/${deliveryId}`);
