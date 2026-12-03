@@ -170,3 +170,25 @@ export async function bookReturn(orderId: string, f: FormData) {
   revalidatePath(path);
   backWithInfo(path, "Retoure gebucht. Bitte in Lexware eine Gutschrift erstellen, falls nötig.");
 }
+
+/** Auftrag als wiederkehrende Vorlage markieren (oder beenden). Fällige Vorlagen erscheinen auf der Startseite. */
+export async function setRecurring(orderId: string, f: FormData) {
+  const path = `/auftraege/${orderId}`;
+  const every = numOrNull(f.get("every_days"));
+  const stop = f.get("stop") === "1";
+  if (!stop && (!every || !Number.isInteger(every) || every < 1 || every > 365)) backWithError(path, "Rhythmus in Tagen (1–365) angeben");
+  const { error } = await (await userClient())
+    .from("orders")
+    .update(stop ? { recurring_every_days: null, recurring_next: null } : { recurring_every_days: every, recurring_next: str(f.get("next")) })
+    .eq("id", orderId);
+  if (error) backWithError(path, error);
+  revalidatePath(path);
+  backWithInfo(path, stop ? "Wiederholung beendet." : `Wiederkehrend alle ${every} Tage – erscheint auf der Startseite, wenn fällig.`);
+}
+
+/** Fällige Vorlage -> neuer Auftragsentwurf (Prüfung und Bestätigung durch dich) */
+export async function createFromRecurring(templateId: string) {
+  const { data, error } = await (await userClient()).rpc("create_recurring_draft", { tpl: templateId });
+  if (error) backWithError("/", error);
+  redirect(`/auftraege/${data}?info=${encodeURIComponent("Entwurf aus wiederkehrendem Auftrag – bitte Preise prüfen und bestätigen.")}`);
+}

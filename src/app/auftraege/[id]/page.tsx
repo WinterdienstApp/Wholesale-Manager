@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { currentUser, userClient } from "@/lib/server";
 import { Badge, Card, ErrorBox, Field, InfoBox, PageTitle, Select, btn, date, money, num, DELIVERY_METHOD, ORDER_STATUS } from "@/lib/ui";
 import { orderTotals } from "@/domain/pricing";
-import { approveInvoice, bookReturn, cancelOrder, confirmOrder, createDelivery, createInvoiceDraft, transferInvoice } from "../actions";
+import { approveInvoice, bookReturn, cancelOrder, confirmOrder, createDelivery, createInvoiceDraft, setRecurring, transferInvoice } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -146,6 +146,24 @@ export default async function Auftrag({ params, searchParams }: { params: Promis
         )}
         {!canDeliver && o.status === "entwurf" && <p className="text-sm opacity-70">Zum Liefern zuerst bestätigen (reserviert die Ware).</p>}
       </Card>
+
+      {me?.can("orders.write") && o.status !== "storniert" && (
+        <Card title="Wiederkehrende Bestellung">
+          {o.recurring_every_days ? (
+            <form action={setRecurring.bind(null, id)} className="flex flex-wrap items-center gap-2 text-sm">
+              <span>Alle <b>{o.recurring_every_days} Tage</b>, nächster Termin <b>{date(o.recurring_next)}</b>. Fällige Termine erscheinen auf der Startseite.</span>
+              <input type="hidden" name="stop" value="1" />
+              <button className={btn.secondary}>Wiederholung beenden</button>
+            </form>
+          ) : (
+            <form action={setRecurring.bind(null, id)} className="grid gap-2 sm:grid-cols-3">
+              <Field label="Alle … Tage" name="every_days" inputMode="numeric" placeholder="14" required />
+              <Field label="Nächster Termin" name="next" type="date" defaultValue={new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)} />
+              <div className="flex items-end"><button className={btn.secondary}>Als wiederkehrend speichern</button></div>
+            </form>
+          )}
+        </Card>
+      )}
 
       {(deliveries ?? []).some((d) => ["zugestellt", "abgeholt"].includes(d.status)) && me?.can("stock.write") && (
         <Card title="Retoure erfassen">

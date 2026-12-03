@@ -22,6 +22,7 @@ export default async function LexwareSettings({ searchParams }: { searchParams: 
         <Card title="API-Schlüssel">
           <p className="text-sm">{setting?.secret_hint ? <>Hinterlegt (endet auf …{setting.secret_hint}), zuletzt geändert {dateTime(setting.updated_at)}.</> : "Noch kein Schlüssel hinterlegt."}</p>
           <p className="text-xs opacity-70">Erstellen in Lexware Office unter „Weitere Apps → Public API“ (ab Tarif XL). Der Schlüssel wird vor dem Speichern geprüft und verschlüsselt abgelegt.</p>
+          {setting?.secret_hint && <a href="/einstellungen/lexware/pruefen" className="text-xs underline">Rechnungsfelder prüfen</a>}
           <form action={saveLexwareKey} className="flex gap-2">
             <input name="api_key" type="password" autoComplete="off" placeholder="API-Schlüssel einfügen" className={input} />
             <button className={btn.primary}>Prüfen & speichern</button>

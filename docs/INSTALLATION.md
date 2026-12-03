@@ -20,6 +20,11 @@ Aufbau wie bei der Winterdienst-Plattform: ein eigener Server bei Hetzner in Nü
 6. **Inhaber-Konto:** Einrichtungs-Link öffnen, Name, E-Mail und Passwort festlegen. Danach unter *Einstellungen* weitere Benutzer mit Rollen anlegen.
 7. **Lexware:** unter *Lexware* den API-Schlüssel einfügen (wird geprüft und verschlüsselt gespeichert), dann „Erstimport starten“.
 
+## Übergangsadresse ohne DNS-Eintrag
+Solange der Dogado-Eintrag fehlt, ist der Server unter **https://5-75-166-73.sslip.io** erreichbar (Dienst sslip.io: der Name zeigt automatisch auf die enthaltene IP, Zertifikat von Let's Encrypt). Auslieferungen weichen automatisch dorthin aus. Nach dem DNS-Eintrag `grosshandel` → `5.75.166.73` funktioniert zusätzlich grosshandel.lokmawelt.de.
+
+Server: `grosshandel-app`, Hetzner nbg1, IPv4 5.75.166.73, IPv6 2a01:4f8:1c1a:bde6::1 (IP-Adressen bleiben auch beim Neuaufsetzen erhalten).
+
 ## Sicherungen
 - Täglich 03:15 Uhr Datenbanksicherung auf dem Server (14 Tage) + vor jedem Update.
 - Hetzner sichert zusätzlich täglich den ganzen Server (7 Tage).
