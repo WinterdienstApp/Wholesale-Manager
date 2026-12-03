@@ -42,7 +42,11 @@ docker cp "$cid:/app/deploy/deploy-hook.py" /opt/grosshandel/deploy-hook.py.neu
 docker cp "$cid:/app/deploy/deploy.sh" /opt/grosshandel/deploy.sh.neu
 docker rm "$cid" >/dev/null
 chmod 700 /opt/grosshandel/backup.sh
-sed "s/__DOMAIN__/${DOMAIN}/" /tmp/Caddyfile.neu > /tmp/Caddyfile.fertig
+if [ -n "${ALT_DOMAIN:-}" ]; then
+  sed "s/__DOMAIN__/${DOMAIN}/; s/__ALT_DOMAIN__/${ALT_DOMAIN}/" /tmp/Caddyfile.neu > /tmp/Caddyfile.fertig
+else
+  sed "s/__DOMAIN__/${DOMAIN}/; s/, __ALT_DOMAIN__//" /tmp/Caddyfile.neu > /tmp/Caddyfile.fertig
+fi
 
 export APP_IMAGE="$IMAGE"
 echo "▶ Datenbank starten"
