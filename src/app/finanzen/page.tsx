@@ -84,7 +84,7 @@ export default async function Finanzen() {
       </div>
       <Card title="Offene Rechnungen">
         <ul className="text-sm">
-          {(inv ?? []).map((r: { due_date: string | null; open_amount: number | null; total_gross: number; lexware_status: string; orders: { customer_id: string } | null }, i: number) => (
+          {((inv ?? []) as unknown as { due_date: string | null; open_amount: number | null; total_gross: number; lexware_status: string; orders: { customer_id: string } | null }[]).map((r, i) => (
             <li key={i}>{n.customer.get(r.orders?.customer_id ?? "") ?? "?"}: {money(r.open_amount ?? r.total_gross)} · fällig {date(r.due_date)}{(r.lexware_status === "overdue" || (r.due_date && r.due_date < today)) && <span className="text-red-700"> · überfällig</span>}</li>
           ))}
           {!inv?.length && <li className="opacity-60">Keine offenen Rechnungen bekannt (Status aus Lexware, Abgleich alle 30 Minuten).</li>}
