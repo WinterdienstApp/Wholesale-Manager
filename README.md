@@ -28,7 +28,7 @@ Legende: ✅ implementiert und automatisch getestet · 🖥️ Oberfläche ferti
 | Bereich | Status | Anmerkung |
 |---|---|---|
 | Server bei Hetzner, Auslieferung, Sicherungen | ✅ 🔌 | Abbild wird bei jedem grünen Test gebaut; Server-Anlage braucht `HCLOUD_TOKEN` + DNS |
-| Datenbank, Rollen, RLS, Audit-Log | ✅ | CI: Migrationen, 30 DB-Prüfungen, Ende-zu-Ende über PostgREST |
+| Datenbank, Rollen, RLS, Audit-Log | ✅ | CI: Migrationen, 25 DB-Prüfungen, Ende-zu-Ende über PostgREST |
 | Anmeldung, Einrichtungs-Link, Benutzer & Rollen | ✅ 🖥️ | scrypt, signierte Sitzung, Sperren wirkt sofort |
 | Lexware: Erstimport, Sync beidseitig, Dubletten, Konflikte, Webhooks | ✅ 🖥️ 🔌 | Live-Test braucht deinen API-Schlüssel (Tarif XL) |
 | Rechnungsentwürfe → Lexware, Rechnungsstatus/offene Beträge zurück | ✅ 🖥️ 🔌 | Feldnamen der Belegliste vor Produktivbetrieb mit echtem Konto prüfen |
@@ -58,7 +58,7 @@ npm run test:db   # Migrationen + RLS/Bestand/Rechnungs-/Anmelde-Tests gegen Pos
 # CI zusätzlich: Ende-zu-Ende über PostgREST (tests/integration)
 ```
 
-Letzter Lauf (GitHub-CI): 38/38 Logiktests, 30/30 Datenbankprüfungen, Ende-zu-Ende über die Datenschnittstelle, Build und Server-Abbild erfolgreich.
+Letzter Lauf (GitHub-CI): 38/38 Logiktests, 25/25 Datenbankprüfungen, Ende-zu-Ende über die Datenschnittstelle, Build und Server-Abbild erfolgreich.
 
 ## Installation
 
