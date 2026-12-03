@@ -2,7 +2,7 @@
 
 Großhandelssoftware für den Callebaut-Schokoladenhandel: Kunden (mit Lexware-Office-Sync), Lager und Anfangsinventur, Einkauf mit Paletten- und Transportkostenverteilung, Aufträge, Lieferungen und Rechnungsübergabe an Lexware.
 
-**Stand:** Version 0.1, Fundament (Lieferstufe 1 von 4). Unten steht für jede Funktion ehrlich, wie weit sie ist.
+**Stand:** Version 0.2 – Lieferstufe 2 von 4 (Tagesgeschäft). Unten steht für jede Funktion ehrlich, wie weit sie ist.
 
 ## Architektur
 
@@ -21,27 +21,27 @@ Grundsätze:
 - **Geldwerte** werden mit 6–8 Nachkommastellen gespeichert und erst in der Anzeige gerundet.
 - **Unbekannter Einstand** ergibt `null` (Anzeige „unbekannt“). Es wird nie ein Gewinn erfunden.
 
-## Funktionsstatus (Abschlussprüfung dieser Lieferstufe)
+## Funktionsstatus (Stand Lieferstufe 2)
 
-Legende: ✅ vollständig implementiert und getestet · 🔌 implementiert, externe Freischaltung fehlt · 🟡 teilweise (Logik/DB fertig, Oberfläche fehlt) · ⬜ noch nicht implementiert · ❌ fehlerhaft
+Legende: ✅ implementiert und automatisch getestet · 🖥️ Oberfläche fertig, im Browser noch nicht mit echten Daten durchgeklickt · 🔌 externe Freischaltung fehlt · ⬜ noch nicht implementiert
 
 | Bereich | Status | Anmerkung |
 |---|---|---|
-| Datenbankmodell inkl. RLS, Audit-Log, Rollen | ✅ | Migration auf PostgreSQL 16 ausgeführt, RLS-Tests bestanden |
-| Transportkostenverteilung (Säcke/Gewicht/Paletten/manuell) | ✅ | Logik + Tests 1, 2. Oberfläche Wareneingang ⬜ |
-| Einstand, Rohertrag, Marge, Mindestmarge | ✅ | Logik + Tests. Oberfläche ⬜ |
-| Anfangsinventur (Erfassung, Buchung, Korrektur, CSV-Vorschau) | 🟡 | Logik + DB-Funktionen getestet (Test 3), Eingabemaske vorhanden. CSV-Upload-Seite und Button „Anfangsinventur buchen“ ⬜ |
-| Lagerbestand, Reservierung, Teillieferung, gemischte Lieferung | 🟡 | Logik + DB-Funktionen getestet (Tests 7, 10). Oberfläche ⬜ |
-| Lexware: Erstimport, bidirektionaler Sync, Dubletten, Konflikte | 🔌 | Sync-Engine getestet (Tests 4–6) gegen ein Test-Double nach dokumentiertem API-Verhalten. **Noch nicht gegen dein echtes Lexware-Konto gelaufen** – dafür wird dein API-Schlüssel gebraucht |
-| Lexware-Webhooks (Signaturprüfung, Event-Dubletten) | 🔌 | Signaturprüfung getestet; Registrierung braucht API-Schlüssel und öffentliche URL |
-| Rechnungsübertragung ohne Dubletten | 🟡 | Logik + atomarer DB-Claim getestet (Test 9). Oberfläche Rechnungsentwurf ⬜ |
-| Rollen & Berechtigungen | ✅ | Test 8 (App-Logik und Datenbank) |
-| Pamyra | 🔌 | Keine öffentliche Versender-API gefunden. Adapter ist vorbereitet, liefert aber bewusst keine simulierten Angebote |
-| Sprachmemo → Auftrag | ⬜ | Mikrofon-Button nimmt auf. Die Auswertung meldet ehrlich „nicht freigeschaltet“ (KI-Anbieter fehlt) |
-| Kundenakte, Preise, Aufträge, Einkauf, Lieferungen (Oberflächen) | ⬜ | Tabellen und Regeln stehen; Masken folgen in Lieferstufe 2 |
-| KI-Kundenassistent, Tagesabschluss, Unternehmer-Chat, Prognose | ⬜ | Lieferstufe 3 |
-| Finanz-/Liquiditätsübersicht, Dokumenten-KI, WhatsApp | ⬜ | Lieferstufe 3–4 |
-| Next.js-Build | ⬜ ungeprüft | In dieser Arbeitsumgebung war keine Paketinstallation möglich; die GitHub-CI baut und testet bei jedem Push |
+| Datenbank, Rollen, RLS, Audit-Log | ✅ | Migrationen laufen in der CI auf PostgreSQL 16 |
+| Login, Sitzungsschutz | 🖥️ | Supabase Auth, Middleware leitet ohne Anmeldung auf /login |
+| Produkte & Preise (Kunden-, Gruppen-, Staffel-, Aktionspreise, Rabatte) | ✅ 🖥️ | Preisfindung getestet; Einstand/Marge nur für Inhaber sichtbar |
+| Kundenakte (Stammdaten, Lieferadressen, Besuche, Historie, Umsatz, offene Rechnungen) | 🖥️ | Gewinn je Kunde folgt in Stufe 3 |
+| Lexware-Sync inkl. Erstimport, Dubletten-Prüfliste, Konfliktansicht | ✅ 🖥️ 🔌 | Neu: sichere Erstverknüpfung. Live-Test braucht API-Schlüssel |
+| Aufträge (Entwurf, Bestätigen = Reservieren, Storno, Wiederholen, Preisvorschlag, Margenwarnung) | ✅ 🖥️ | |
+| Lieferungen: eigene Auslieferung, Abholung, Spedition, Teil-/Mischlieferung, Unterschrift | ✅ 🖥️ | Ausbuchung idempotent; Unterschrift in Supabase Storage |
+| Einkauf: Lieferanten, Einkaufsbestellungen, Wareneingang mit Paletten + Kostenverteilung | ✅ 🖥️ | Verteilung nach Säcken/Gewicht/Paletten/manuell in der DB getestet |
+| Lager & Anfangsinventur (Erfassen, CSV-Import mit Vorschau, Buchen, Korrigieren, Einstand nachtragen) | ✅ 🖥️ | |
+| Rechnungsentwürfe → Lexware (Freigabe, keine Doppelübertragung) | ✅ 🖥️ 🔌 | Legt in Lexware einen Entwurf an; braucht API-Schlüssel |
+| Pamyra | 🔌 | Keine öffentliche Versender-API gefunden; Spedition wird manuell erfasst |
+| Sprachmemo → Auftrag | ⬜ | Aufnahme vorhanden, Auswertung braucht KI-Anbieter (Stufe 3) |
+| KI-Assistent, Tagesabschluss, Prognose, Finanzübersicht, Zahlungsüberwachung | ⬜ | Stufe 3 |
+| Dokumenten-KI, mehrere Lager in der Oberfläche, Fahrzeugkosten, WhatsApp | ⬜ | Stufe 4 |
+| Next.js-Build | ✅ | CI baut bei jedem Push |
 
 ## Tests
 
@@ -51,7 +51,7 @@ npm test          # 18 Geschäftslogik-Tests (Testfälle 1–10 aus dem Auftrag 
 npm run test:db   # Migration + RLS/Bestand/Rechnungs-Tests gegen PostgreSQL (PGHOST/PGPORT/PGUSER setzen)
 ```
 
-Letzter Lauf: 18/18 Logiktests bestanden, 9/9 Datenbankprüfungen bestanden.
+Letzter Lauf (lokal und in der GitHub-CI): 25/25 Logiktests, 16/16 Datenbankprüfungen, Build erfolgreich.
 
 ## Installation
 

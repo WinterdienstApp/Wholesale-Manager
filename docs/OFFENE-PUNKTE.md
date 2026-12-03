@@ -8,8 +8,8 @@
 5. **WhatsApp Business API** läuft nur über einen offiziellen Anbieter (Meta Cloud API) mit verifiziertem Unternehmen. Bitte bestätigen, ob gewünscht.
 6. **Umsatzsteuer:** Bisher bekannt sind 7 % in Deutschland und 0 % für EU-Kunden mit USt-ID. Bitte mit dem Steuerberater bestätigen, ob für Lieferungen ins EU-Ausland immer eine steuerfreie innergemeinschaftliche Lieferung gilt.
 
-## Lieferstufe 2 – Tagesgeschäft
-Masken für Kundenakte, Produkte, Preise (Kunde, Staffel, befristet, Mindestmarge), Aufträge, Einkauf, Wareneingang mit Paletten, Lieferungen (Lieferschein, Unterschrift), Selbstabholung, Rechnungsentwurf mit Übertragung, Konfliktansicht, Dublettenprüfung, Anfangsinventur buchen und CSV-Upload.
+## Lieferstufe 2 – Tagesgeschäft ✅ (Dezember 2026)
+Umgesetzt. Offen daraus: Lieferschein als PDF, Mindestmarge in den Einstellungen änderbar (aktuell 15 % in app_settings), Sammel- und wiederkehrende Bestellungen, Retouren in der Oberfläche, Rechnungsstatus/Zahlungen aus Lexware zurücklesen (Stufe 3).
 
 ## Lieferstufe 3 – KI und Auswertungen
 Sprachmemo zu Auftrag, Unternehmer-Chat (nur echte Daten, mit Rechenweg), Tagesabschluss, Bestellrhythmus und Erinnerungen, Lagerprognose, Einkaufspreisvergleich, Zahlungsüberwachung mit Lexware-Belegliste, Finanz- und Liquiditätsübersicht.
