@@ -104,7 +104,7 @@ export default async function Kundenakte({ params, searchParams }: { params: Pro
         <Card title="Individuelle Preise">
           <ul className="text-sm">
             {prices.map((p) => (
-              <li key={p.id}>{p.products?.sku} {p.products?.name}: <b>{p.price_net != null ? money(p.price_net) : `${p.discount_pct} %`}</b> ab {p.min_qty}{p.valid_to ? ` bis ${date(p.valid_to)}` : ""}</li>
+              <li key={p.id}>{(p.products as unknown as { sku: string; name: string } | null)?.sku} {(p.products as unknown as { sku: string; name: string } | null)?.name}: <b>{p.price_net != null ? money(p.price_net) : `${p.discount_pct} %`}</b> ab {p.min_qty}{p.valid_to ? ` bis ${date(p.valid_to)}` : ""}</li>
             ))}
           </ul>
         </Card>
