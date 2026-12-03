@@ -2,7 +2,7 @@
 
 Großhandelssoftware für den Callebaut-Schokoladenhandel: Kunden (mit Lexware-Office-Sync), Lager und Anfangsinventur, Einkauf mit Paletten- und Transportkostenverteilung, Aufträge, Lieferungen und Rechnungsübergabe an Lexware.
 
-**Stand:** Version 0.2 – Lieferstufe 2 von 4 (Tagesgeschäft). Unten steht für jede Funktion ehrlich, wie weit sie ist.
+**Stand:** Version 1.0-rc – alle 4 Lieferstufen umgesetzt, Inbetriebnahme auf Hetzner steht aus. Unten steht für jede Funktion ehrlich, wie weit sie ist.
 
 ## Architektur
 
@@ -21,27 +21,33 @@ Grundsätze:
 - **Geldwerte** werden mit 6–8 Nachkommastellen gespeichert und erst in der Anzeige gerundet.
 - **Unbekannter Einstand** ergibt `null` (Anzeige „unbekannt“). Es wird nie ein Gewinn erfunden.
 
-## Funktionsstatus (Stand Lieferstufe 2)
+## Funktionsstatus (Stand: alle 4 Lieferstufen, Dezember 2026)
 
-Legende: ✅ implementiert und automatisch getestet · 🖥️ Oberfläche fertig, im Browser noch nicht mit echten Daten durchgeklickt · 🔌 externe Freischaltung fehlt · ⬜ noch nicht implementiert
+Legende: ✅ implementiert und automatisch getestet · 🖥️ Oberfläche fertig, noch nicht mit echten Daten auf dem Server durchgeklickt · 🔌 externe Freischaltung/Zugang fehlt · ⬜ nicht implementiert
 
 | Bereich | Status | Anmerkung |
 |---|---|---|
-| Datenbank, Rollen, RLS, Audit-Log | ✅ | Migrationen laufen in der CI auf PostgreSQL 16 |
-| Login, Benutzer & Rollen, Einrichtungs-Link | ✅ 🖥️ | eigene Anmeldung (scrypt, signierte Sitzung), in der CI Ende-zu-Ende getestet |
-| Produkte & Preise (Kunden-, Gruppen-, Staffel-, Aktionspreise, Rabatte) | ✅ 🖥️ | Preisfindung getestet; Einstand/Marge nur für Inhaber sichtbar |
-| Kundenakte (Stammdaten, Lieferadressen, Besuche, Historie, Umsatz, offene Rechnungen) | 🖥️ | Gewinn je Kunde folgt in Stufe 3 |
-| Lexware-Sync inkl. Erstimport, Dubletten-Prüfliste, Konfliktansicht | ✅ 🖥️ 🔌 | Neu: sichere Erstverknüpfung. Live-Test braucht API-Schlüssel |
-| Aufträge (Entwurf, Bestätigen = Reservieren, Storno, Wiederholen, Preisvorschlag, Margenwarnung) | ✅ 🖥️ | |
-| Lieferungen: eigene Auslieferung, Abholung, Spedition, Teil-/Mischlieferung, Unterschrift | ✅ 🖥️ | Ausbuchung idempotent; Unterschrift in der Dateiablage des Servers (gesichert) |
-| Einkauf: Lieferanten, Einkaufsbestellungen, Wareneingang mit Paletten + Kostenverteilung | ✅ 🖥️ | Verteilung nach Säcken/Gewicht/Paletten/manuell in der DB getestet |
-| Lager & Anfangsinventur (Erfassen, CSV-Import mit Vorschau, Buchen, Korrigieren, Einstand nachtragen) | ✅ 🖥️ | |
-| Rechnungsentwürfe → Lexware (Freigabe, keine Doppelübertragung) | ✅ 🖥️ 🔌 | Legt in Lexware einen Entwurf an; braucht API-Schlüssel |
-| Pamyra | 🔌 | Keine öffentliche Versender-API gefunden; Spedition wird manuell erfasst |
-| Sprachmemo → Auftrag | ⬜ | Aufnahme vorhanden, Auswertung braucht KI-Anbieter (Stufe 3) |
-| KI-Assistent, Tagesabschluss, Prognose, Finanzübersicht, Zahlungsüberwachung | ⬜ | Stufe 3 |
-| Dokumenten-KI, mehrere Lager in der Oberfläche, Fahrzeugkosten, WhatsApp | ⬜ | Stufe 4 |
-| Next.js-Build | ✅ | CI baut bei jedem Push |
+| Server bei Hetzner, Auslieferung, Sicherungen | ✅ 🔌 | Abbild wird bei jedem grünen Test gebaut; Server-Anlage braucht `HCLOUD_TOKEN` + DNS |
+| Datenbank, Rollen, RLS, Audit-Log | ✅ | CI: Migrationen, 30 DB-Prüfungen, Ende-zu-Ende über PostgREST |
+| Anmeldung, Einrichtungs-Link, Benutzer & Rollen | ✅ 🖥️ | scrypt, signierte Sitzung, Sperren wirkt sofort |
+| Lexware: Erstimport, Sync beidseitig, Dubletten, Konflikte, Webhooks | ✅ 🖥️ 🔌 | Live-Test braucht deinen API-Schlüssel (Tarif XL) |
+| Rechnungsentwürfe → Lexware, Rechnungsstatus/offene Beträge zurück | ✅ 🖥️ 🔌 | Feldnamen der Belegliste vor Produktivbetrieb mit echtem Konto prüfen |
+| Kunden, Kundenakte, Umsatzentwicklung, Gewinn je Kunde | ✅ 🖥️ | |
+| Produkte, Preise (Kunde/Gruppe/Staffel/Aktion/Rabatt), Mindestmarge | ✅ 🖥️ | |
+| Aufträge, Reservierung, Teil-/Mischlieferung, Retouren | ✅ 🖥️ | |
+| Lieferungen: eigene, Abholung, Spedition, Unterschrift, Lieferschein (PDF) | ✅ 🖥️ | |
+| Einkauf, Wareneingang mit Paletten, Transportkostenverteilung, Einstand | ✅ 🖥️ | |
+| Anfangsinventur (Maske, CSV-Import, Buchen, Korrektur, Einstand nachtragen) | ✅ 🖥️ | |
+| Lager, mehrere Standorte, Umlagerung, Prognose & Nachbestellvorschlag | ✅ 🖥️ | |
+| Sprachauftrag (Spracherkennung des Geräts → Entwurf → Freigabe) | ✅ 🖥️ | regelbasiert, ohne KI-Anbieter; Rückfragen bei Unklarheit |
+| Assistent / Tagesabschluss (Kernfragen aus echten Daten mit Rechenweg) | ✅ 🖥️ | freie Fragen außerhalb der Beispiele: KI-Anbieter nötig 🔌 |
+| Kundenassistent (Rhythmus, sinkend, inaktiv 30/60/90) | ✅ 🖥️ | keine automatische Kontaktaufnahme |
+| Einkaufspreisvergleich, Finanz- & Liquiditätsübersicht, Zahlungserinnerungen | ✅ 🖥️ | Erinnerungen werden vorbereitet, Versand durch dich |
+| Fahrzeuge & Kosten, Vergleich eigene Lieferung / Spedition | ✅ 🖥️ | |
+| Dokumente & Lieferantenrechnungen | 🖥️ | Upload + geprüfte Erfassung; automatisches Auslesen 🔌 (KI-Anbieter) |
+| Pamyra | 🔌 | keine öffentliche Versender-API gefunden – Speditionsdaten werden manuell erfasst |
+| WhatsApp Business | ⬜ 🔌 | braucht verifiziertes Meta-Business-Konto; bewusst nicht ohne deine Entscheidung |
+| Chargen, MHD, Tourenplanung | – | laut Auftrag nicht entwickeln |
 
 ## Tests
 
@@ -52,7 +58,7 @@ npm run test:db   # Migrationen + RLS/Bestand/Rechnungs-/Anmelde-Tests gegen Pos
 # CI zusätzlich: Ende-zu-Ende über PostgREST (tests/integration)
 ```
 
-Letzter Lauf (lokal und in der GitHub-CI): 25/25 Logiktests, 16/16 Datenbankprüfungen, Build erfolgreich.
+Letzter Lauf (GitHub-CI): 38/38 Logiktests, 30/30 Datenbankprüfungen, Ende-zu-Ende über die Datenschnittstelle, Build und Server-Abbild erfolgreich.
 
 ## Installation
 

@@ -1,21 +1,24 @@
-# Offene Punkte und nächste Lieferstufen
+# Offene Punkte
 
-## Von dir benötigt
-1. **Lexware-API-Schlüssel**: Tarif XL oder höher nötig. Ohne den Schlüssel ist der Live-Test von Erstimport und Sync nicht möglich.
-2. **Hetzner-Projekt + GitHub-Secret `HCLOUD_TOKEN`**, DNS-Eintrag `grosshandel` bei Dogado (siehe INSTALLATION.md).
-3. **Pamyra:** Bitte bei Pamyra nachfragen, ob es für Versender eine API mit Doku und Zugang gibt. Bis dahin gilt: Angebote manuell einholen und Buchungsnummer und Kosten in der App erfassen.
-4. **KI-Anbieter** für Transkription und Auftragserkennung (z. B. OpenAI, Mistral oder Anthropic, gern EU-Hosting). Dafür brauche ich deine Entscheidung und einen API-Schlüssel.
-5. **WhatsApp Business API** läuft nur über einen offiziellen Anbieter (Meta Cloud API) mit verifiziertem Unternehmen. Bitte bestätigen, ob gewünscht.
-6. **Umsatzsteuer:** Bisher bekannt sind 7 % in Deutschland und 0 % für EU-Kunden mit USt-ID. Bitte mit dem Steuerberater bestätigen, ob für Lieferungen ins EU-Ausland immer eine steuerfreie innergemeinschaftliche Lieferung gilt.
+## Von dir benötigt (Inbetriebnahme)
+1. **Hetzner:** Projekt „Wholesale Manager“, API-Token als GitHub-Secret `HCLOUD_TOKEN` (siehe INSTALLATION.md). Danach lege ich den Server automatisch an.
+2. **DNS bei Dogado:** Eintrag `grosshandel` (Typ A) auf die IP, die nach der Server-Anlage angezeigt wird.
+3. **Inhaber-Konto** über den Einrichtungs-Link anlegen (steht in der Zusammenfassung des Laufs „Server anlegen“ auf GitHub).
+4. **Lexware-API-Schlüssel** (Tarif XL) unter *Lexware* einfügen → Erstimport.
+5. **Produkte anlegen und Anfangsbestand erfassen.**
 
-## Lieferstufe 2 – Tagesgeschäft ✅ (Dezember 2026)
-Umgesetzt. Offen daraus: Lieferschein als PDF, Mindestmarge in den Einstellungen änderbar (aktuell 15 % in app_settings), Sammel- und wiederkehrende Bestellungen, Retouren in der Oberfläche, Rechnungsstatus/Zahlungen aus Lexware zurücklesen (Stufe 3).
+## Vor dem Produktivbetrieb mit echten Daten prüfen
+- Lexware-Belegliste: Feldnamen `openAmount`, `dueDate`, `totalAmount` mit echtem Konto bestätigen (Zahlungsüberwachung).
+- Rechnungsübertragung einmal mit einem Testkunden durchspielen (Entwurf in Lexware prüfen, Steuersätze 7 % / 0 % EU).
+- Umsatzsteuer: Annahme DE 7 %, EU mit USt-ID 0 % (innergemeinschaftlich) – vom Steuerberater bestätigen lassen.
+- Sicherung am zweiten Ort einrichten (Hetzner Storage Box + 3 GitHub-Secrets, siehe INSTALLATION.md).
 
-## Lieferstufe 3 – KI und Auswertungen
-Sprachmemo zu Auftrag, Unternehmer-Chat (nur echte Daten, mit Rechenweg), Tagesabschluss, Bestellrhythmus und Erinnerungen, Lagerprognose, Einkaufspreisvergleich, Zahlungsüberwachung mit Lexware-Belegliste, Finanz- und Liquiditätsübersicht.
-
-## Lieferstufe 4 – Erweiterungen
-Dokumenten-KI (Rechnungen auslesen mit Prüfpflicht), mehrere Lager und Umlagerungen in der Oberfläche, Fahrzeugkosten, Vergleich eigene Lieferung und Spedition in der Oberfläche, weitere Speditionsadapter, WhatsApp.
+## Optional / Entscheidung von dir
+- **KI-Anbieter** (für freie Fragen an den Assistenten und automatisches Auslesen von Rechnungen). Sprachaufträge und die Kernfragen funktionieren schon ohne.
+- **Pamyra:** nachfragen, ob es eine Versender-API gibt. Bis dahin: Angebot auf pamyra.de, Buchungsnummer/Kosten in der Lieferung erfassen.
+- **WhatsApp Business API:** nur mit verifiziertem Meta-Business-Konto; Aufträge per WhatsApp lassen sich bis dahin per Sprach-/Texteingabe übernehmen.
+- Zahlungseingänge je Buchungstag (Tagesabschluss) – Lexware liefert offene Beträge, nicht den Zahlungstag je Rechnung über die Belegliste.
+- Sammel- und wiederkehrende Bestellungen in der Oberfläche (Datenmodell vorbereitet).
 
 ## Bewusst nicht entwickelt (laut Auftrag)
 Chargen- und MHD-Verwaltung, Tourenplanung, Routenoptimierung.
