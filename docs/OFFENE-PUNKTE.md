@@ -2,7 +2,7 @@
 
 ## Von dir benötigt
 1. **Lexware-API-Schlüssel**: Tarif XL oder höher nötig. Ohne den Schlüssel ist der Live-Test von Erstimport und Sync nicht möglich.
-2. **Supabase-Projekt und Vercel-Konto** (oder Zugriff darauf).
+2. **Hetzner-Projekt + GitHub-Secret `HCLOUD_TOKEN`**, DNS-Eintrag `grosshandel` bei Dogado (siehe INSTALLATION.md).
 3. **Pamyra:** Bitte bei Pamyra nachfragen, ob es für Versender eine API mit Doku und Zugang gibt. Bis dahin gilt: Angebote manuell einholen und Buchungsnummer und Kosten in der App erfassen.
 4. **KI-Anbieter** für Transkription und Auftragserkennung (z. B. OpenAI, Mistral oder Anthropic, gern EU-Hosting). Dafür brauche ich deine Entscheidung und einen API-Schlüssel.
 5. **WhatsApp Business API** läuft nur über einen offiziellen Anbieter (Meta Cloud API) mit verifiziertem Unternehmen. Bitte bestätigen, ob gewünscht.

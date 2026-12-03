@@ -12,11 +12,30 @@ jobs:
     env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: postgres, PGPORT: 5432 }
     steps:
       - uses: actions/checkout@v4
+      - name: Server-Skripte prüfen
+        run: |
+          bash -n deploy/deploy.sh && bash -n deploy/backup.sh
+          python3 -m py_compile deploy/deploy-hook.py deploy/cloud-init-bauen.py
+          DOMAIN=test.example.de SETUP_CODE=abcdefghijklmnopqrstuvwxyz0123 python3 deploy/cloud-init-bauen.py > /dev/null
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:db
+      - name: Migrationsskript (wie auf dem Server)
+        run: |
+          psql -c 'create database mig'
+          DATABASE_OWNER_URL=postgres://postgres:postgres@localhost:5432/mig npm run db:migrate
+          DATABASE_OWNER_URL=postgres://postgres:postgres@localhost:5432/mig npm run db:migrate
+      - name: Ende-zu-Ende über die Datenschnittstelle (PostgREST)
+        env: { JWT_SECRET: "ci-geheimnis-ci-geheimnis-ci-geheimnis-42", POSTGREST_URL: "http://localhost:3001" }
+        run: |
+          psql -c 'create database it'
+          DATABASE_OWNER_URL=postgres://postgres:postgres@localhost:5432/it npm run db:migrate
+          psql -c "alter role authenticator with login password 'itpass'"
+          docker run -d --name rest --network host -e PGRST_DB_URI=postgres://authenticator:itpass@localhost:5432/it \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT_SECRET" -e PGRST_SERVER_PORT=3001 postgrest/postgrest:v12.2.3
+          for i in $(seq 1 30); do curl -sf http://localhost:3001/ >/dev/null && break; sleep 1; done
+          npx tsx tests/integration/postgrest.itest.ts || { docker logs rest | tail -30; exit 1; }
       - run: npm run build
-        env: { NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "build" }

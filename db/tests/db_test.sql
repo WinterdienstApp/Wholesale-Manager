@@ -106,8 +106,3 @@ do $$ begin
   raise notice 'OK ohne Anmeldung kein Zugriff';
 end $$;
 reset role;
-do $$ begin
-  begin set local role authenticated; perform get_lexware_api_key(); raise exception 'FAIL: API-Key lesbar';
-  exception when insufficient_privilege then null; end;
-  raise notice 'OK API-Schlüssel für App-Benutzer nicht lesbar';
-end $$;

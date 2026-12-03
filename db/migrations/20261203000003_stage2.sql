@@ -213,12 +213,4 @@ left join orders o on o.customer_id = c.id
 left join order_lines ol on ol.order_id = o.id
 group by c.id;
 
--- Speicher für Unterschriften/Liefernachweise (nur, wenn Supabase Storage vorhanden ist)
-do $$ begin
-  if exists (select 1 from information_schema.schemata where schema_name = 'storage') then
-    insert into storage.buckets (id, name, public) values ('delivery-proofs','delivery-proofs', false) on conflict do nothing;
-    execute $p$create policy delivery_proofs_read on storage.objects for select to authenticated using (bucket_id = 'delivery-proofs' and public.has_permission('deliveries.read'))$p$;
-    execute $p$create policy delivery_proofs_write on storage.objects for insert to authenticated with check (bucket_id = 'delivery-proofs' and public.has_permission('deliveries.write'))$p$;
-    execute $p$create policy delivery_proofs_update on storage.objects for update to authenticated using (bucket_id = 'delivery-proofs' and public.has_permission('deliveries.write'))$p$;
-  end if;
-end $$;
+-- Unterschriften/Liefernachweise liegen in der Dateiablage des Servers (FILE_STORAGE_DIR), Zugriff über /api/dateien mit Recht deliveries.read

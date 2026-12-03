@@ -1,5 +1,5 @@
 -- =====================================================================
--- Callebaut Wholesale Manager – Datenbankmodell (Supabase / PostgreSQL)
+-- Callebaut Wholesale Manager – Datenbankmodell (PostgreSQL 16)
 -- Geldbeträge: numeric(18,6) / Einstand numeric(18,8) – gerundet wird erst in der Anzeige.
 -- Vertrauliche Einkaufsdaten liegen in eigenen Tabellen mit eigener RLS (purchasing.read).
 -- =====================================================================
@@ -181,9 +181,9 @@ create table lexware_events (
   unique (event_type, resource_id, event_date)
 );
 
--- Zugangsdaten: API-Key verschlüsselt in Supabase Vault, hier nur die Vault-Referenz
+-- Zugangsdaten verschlüsselt (siehe Migration 0004)
 create table integration_settings (
-  provider text primary key check (provider in ('lexware','pamyra','openai','whatsapp','google_maps')),
+  provider text primary key check (provider in ('lexware','pamyra','openai','anthropic','whatsapp','google_maps')),
   vault_secret_id uuid,
   config jsonb not null default '{}',
   enabled boolean not null default false,

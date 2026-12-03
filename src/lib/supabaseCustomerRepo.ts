@@ -2,7 +2,8 @@
  * Supabase-Adapter für die Kundensynchronisierung (serverseitig, Service-Role).
  * Bildet LocalCustomer <-> Tabelle customers / sync_conflicts ab.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestClient } from "@supabase/postgrest-js";
+type SupabaseClient = PostgrestClient;
 import { randomUUID } from "node:crypto";
 import type { ConflictStore, CustomerRepo, FieldConflict, LocalCustomer, SyncField, SyncValues } from "../domain/customerSync";
 

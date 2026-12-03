@@ -20,8 +20,7 @@ export default async function Lieferung({ params, searchParams }: { params: Prom
   const done = ["zugestellt", "abgeholt"].includes(d.status);
   const c = d.orders?.customers;
   const a = d.orders?.customer_delivery_addresses ?? { street: c?.billing_street, zip: c?.billing_zip, city: c?.billing_city };
-  let sigUrl: string | null = null;
-  if (d.signature_path) sigUrl = (await db.storage.from("delivery-proofs").createSignedUrl(d.signature_path, 600)).data?.signedUrl ?? null;
+  const sigUrl = d.signature_path ? `/api/dateien/liefernachweise/${d.signature_path}` : null;
 
   return (
     <div className="space-y-4">

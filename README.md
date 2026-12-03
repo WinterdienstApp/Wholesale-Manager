@@ -11,8 +11,8 @@ Großhandelssoftware für den Callebaut-Schokoladenhandel: Kunden (mit Lexware-O
 | Oberfläche (PWA, Deutsch, mobil zuerst) | Next.js 15, React 19, Tailwind | `src/app` |
 | Geschäftslogik (rein, getestet) | TypeScript ohne Abhängigkeiten | `src/domain` |
 | Integrationen | Lexware Office Public API, Speditions-Adapter | `src/integrations` |
-| Datenbank, Rechte | Supabase (PostgreSQL 16, RLS, Vault) | `supabase/migrations` |
-| Hosting | Vercel (Cron alle 15 Min. für Lexware-Abgleich) | `vercel.json` |
+| Datenbank, Rechte | PostgreSQL 16 mit Row-Level-Security, interne Datenschnittstelle PostgREST | `db/migrations` |
+| Hosting | Eigener Server bei Hetzner (wie Winterdienst-Plattform), Auslieferung per GitHub | `deploy/`, `.github/workflows` |
 
 Grundsätze:
 - **Lexware** ist führend für Rechnungen, Buchhaltung und die Kundenstammdaten der Rechnungsadresse. **Die App** ist führend für Aufträge, Lager, Einkauf, Kalkulation, Lieferanten und Lieferadressen.
@@ -28,12 +28,12 @@ Legende: ✅ implementiert und automatisch getestet · 🖥️ Oberfläche ferti
 | Bereich | Status | Anmerkung |
 |---|---|---|
 | Datenbank, Rollen, RLS, Audit-Log | ✅ | Migrationen laufen in der CI auf PostgreSQL 16 |
-| Login, Sitzungsschutz | 🖥️ | Supabase Auth, Middleware leitet ohne Anmeldung auf /login |
+| Login, Benutzer & Rollen, Einrichtungs-Link | ✅ 🖥️ | eigene Anmeldung (scrypt, signierte Sitzung), in der CI Ende-zu-Ende getestet |
 | Produkte & Preise (Kunden-, Gruppen-, Staffel-, Aktionspreise, Rabatte) | ✅ 🖥️ | Preisfindung getestet; Einstand/Marge nur für Inhaber sichtbar |
 | Kundenakte (Stammdaten, Lieferadressen, Besuche, Historie, Umsatz, offene Rechnungen) | 🖥️ | Gewinn je Kunde folgt in Stufe 3 |
 | Lexware-Sync inkl. Erstimport, Dubletten-Prüfliste, Konfliktansicht | ✅ 🖥️ 🔌 | Neu: sichere Erstverknüpfung. Live-Test braucht API-Schlüssel |
 | Aufträge (Entwurf, Bestätigen = Reservieren, Storno, Wiederholen, Preisvorschlag, Margenwarnung) | ✅ 🖥️ | |
-| Lieferungen: eigene Auslieferung, Abholung, Spedition, Teil-/Mischlieferung, Unterschrift | ✅ 🖥️ | Ausbuchung idempotent; Unterschrift in Supabase Storage |
+| Lieferungen: eigene Auslieferung, Abholung, Spedition, Teil-/Mischlieferung, Unterschrift | ✅ 🖥️ | Ausbuchung idempotent; Unterschrift in der Dateiablage des Servers (gesichert) |
 | Einkauf: Lieferanten, Einkaufsbestellungen, Wareneingang mit Paletten + Kostenverteilung | ✅ 🖥️ | Verteilung nach Säcken/Gewicht/Paletten/manuell in der DB getestet |
 | Lager & Anfangsinventur (Erfassen, CSV-Import mit Vorschau, Buchen, Korrigieren, Einstand nachtragen) | ✅ 🖥️ | |
 | Rechnungsentwürfe → Lexware (Freigabe, keine Doppelübertragung) | ✅ 🖥️ 🔌 | Legt in Lexware einen Entwurf an; braucht API-Schlüssel |
@@ -48,7 +48,8 @@ Legende: ✅ implementiert und automatisch getestet · 🖥️ Oberfläche ferti
 ```bash
 npm install
 npm test          # 18 Geschäftslogik-Tests (Testfälle 1–10 aus dem Auftrag + Ergänzungen)
-npm run test:db   # Migration + RLS/Bestand/Rechnungs-Tests gegen PostgreSQL (PGHOST/PGPORT/PGUSER setzen)
+npm run test:db   # Migrationen + RLS/Bestand/Rechnungs-/Anmelde-Tests gegen PostgreSQL (PGHOST/PGPORT/PGUSER setzen)
+# CI zusätzlich: Ende-zu-Ende über PostgREST (tests/integration)
 ```
 
 Letzter Lauf (lokal und in der GitHub-CI): 25/25 Logiktests, 16/16 Datenbankprüfungen, Build erfolgreich.

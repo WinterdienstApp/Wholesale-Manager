@@ -1,47 +1,42 @@
-"use client";
-import { useState } from "react";
+import { currentUser, userClient } from "@/lib/server";
+import { Card, ErrorBox, InfoBox, PageTitle, btn, dateTime, input } from "@/lib/ui";
+import { saveLexwareKey } from "../actions";
+import { SyncButtons } from "./SyncButtons";
 
-type Report = { imported: number; linked: number; updatedLocal: number; pushedNew: number; pushedUpdates: number; conflicts: unknown[]; review: unknown[]; errors: { message: string }[]; readOnly: string[]; error?: string };
+export const dynamic = "force-dynamic";
 
-export default function LexwareSettings() {
-  const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<Report | null>(null);
-
-  async function sync(initial = false) {
-    setBusy(true);
-    const res = await fetch(`/api/lexware/sync${initial ? "?initial=1" : ""}`, { method: "POST" });
-    setReport(await res.json());
-    setBusy(false);
-  }
-
+export default async function LexwareSettings({ searchParams }: { searchParams: Promise<{ fehler?: string; info?: string }> }) {
+  const sp = await searchParams;
+  const me = await currentUser();
+  const db = await userClient();
+  const [{ data: setting }, { data: runs }] = await Promise.all([
+    db.from("integration_settings").select("secret_hint, updated_at, enabled").eq("provider", "lexware").maybeSingle(),
+    db.from("sync_runs").select("*").order("started_at", { ascending: false }).limit(8),
+  ]);
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Lexware Office</h1>
-      <div className="flex flex-wrap gap-2">
-        <button disabled={busy} onClick={() => sync(false)} className="rounded-lg bg-cocoa-600 px-4 py-3 font-medium text-white disabled:opacity-50">
-          {busy ? "Synchronisiere …" : "Jetzt mit Lexware synchronisieren"}
-        </button>
-        <button disabled={busy} onClick={() => sync(true)} className="rounded-lg border px-4 py-3">Erstimport starten</button>
-      </div>
-      {report && (
-        <div className="rounded-xl bg-white p-4 text-sm shadow-sm dark:bg-cocoa-800">
-          {report.error ? (
-            <p className="text-red-600">{report.error}</p>
-          ) : (
-            <ul className="space-y-1">
-              <li>Neu aus Lexware übernommen: {report.imported}</li>
-              <li>Mit bestehenden Kunden verknüpft: {report.linked}</li>
-              <li>In der App aktualisiert: {report.updatedLocal}</li>
-              <li>Neu in Lexware angelegt: {report.pushedNew}</li>
-              <li>In Lexware aktualisiert: {report.pushedUpdates}</li>
-              <li>Konflikte (Entscheidung nötig): {report.conflicts.length}</li>
-              <li>Mögliche Dubletten zur Prüfung: {report.review.length}</li>
-              <li>Nur in Lexware änderbar: {report.readOnly.length}</li>
-              <li>Fehler: {report.errors.length}</li>
-            </ul>
-          )}
-        </div>
+      <PageTitle>Lexware Office</PageTitle>
+      <ErrorBox msg={sp.fehler} />
+      <InfoBox msg={sp.info} />
+      {me?.can("integrations.manage") && (
+        <Card title="API-Schlüssel">
+          <p className="text-sm">{setting?.secret_hint ? <>Hinterlegt (endet auf …{setting.secret_hint}), zuletzt geändert {dateTime(setting.updated_at)}.</> : "Noch kein Schlüssel hinterlegt."}</p>
+          <p className="text-xs opacity-70">Erstellen in Lexware Office unter „Weitere Apps → Public API“ (ab Tarif XL). Der Schlüssel wird vor dem Speichern geprüft und verschlüsselt abgelegt.</p>
+          <form action={saveLexwareKey} className="flex gap-2">
+            <input name="api_key" type="password" autoComplete="off" placeholder="API-Schlüssel einfügen" className={input} />
+            <button className={btn.primary}>Prüfen & speichern</button>
+          </form>
+        </Card>
       )}
+      <Card title="Abgleich">
+        <p className="text-sm opacity-70">Läuft automatisch alle 15 Minuten. Konflikte und mögliche Dubletten erscheinen unter Kunden → Abgleich.</p>
+        <SyncButtons />
+        <ul className="text-sm">
+          {(runs ?? []).map((r) => (
+            <li key={r.id}>{dateTime(r.started_at)} · {({ manual: "manuell", schedule: "automatisch", webhook: "Lexware-Ereignis", initial: "Erstimport" } as Record<string, string>)[r.trigger]} · {r.ok == null ? "läuft …" : r.ok ? `ok – ${r.report?.imported ?? 0} neu, ${r.report?.updatedLocal ?? 0} aktualisiert, ${r.report?.pushedNew ?? 0}+${r.report?.pushedUpdates ?? 0} an Lexware` : `Fehler: ${r.report?.error ?? (r.report?.errors?.length ?? 0) + " Fehler"}`}</li>
+          ))}
+        </ul>
+      </Card>
     </div>
   );
 }

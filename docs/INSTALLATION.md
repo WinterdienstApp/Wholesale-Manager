@@ -1,20 +1,31 @@
-# Installation & Produktivbetrieb
+# Installation & Produktivbetrieb (Hetzner)
 
-1. **Supabase-Projekt anlegen** (Region EU/Frankfurt, wichtig für die DSGVO). Unter *Project Settings → API* die URL, den `anon`-Schlüssel und den `service_role`-Schlüssel notieren.
-2. **Datenbank einrichten:** `supabase link --project-ref <ref>` und danach `supabase db push`. Alternativ die Dateien aus `supabase/migrations/` der Reihe nach im SQL-Editor ausführen.
-3. **Ersten Benutzer anlegen:** Unter *Authentication → Users → Add user* dich selbst anlegen. Danach im SQL-Editor ausführen:
-   `insert into profiles(id, full_name, role) values ('<user-id>', 'Mehmet Candar', 'owner');`
-4. **Vercel:** Das GitHub-Repository importieren. Umgebungsvariablen aus `.env.example` setzen, `CRON_SECRET` mit einem zufälligen Wert. Der Cron in `vercel.json` gleicht alle 15 Minuten mit Lexware ab. Auf dem Hobby-Plan läuft der Cron nur täglich, dafür ist Vercel Pro nötig.
-5. **Lexware verbinden:** siehe [LEXWARE.md](LEXWARE.md).
-6. **Produkte anlegen** (811, W2, 823 …). Danach den **Anfangsbestand erfassen**, siehe [ANFANGSINVENTUR.md](ANFANGSINVENTUR.md).
-7. **PWA:** Die Seite im Safari- oder Chrome-Menü mit „Zum Home-Bildschirm“ installieren.
+Aufbau wie bei der Winterdienst-Plattform: ein eigener Server bei Hetzner in Nürnberg, Datenbank und Anwendung darauf, kein Fernzugang (SSH aus), Auslieferung automatisch über GitHub.
 
-## Backups
-- Supabase Pro macht tägliche Backups, mit dem PITR-Add-on auch Point-in-Time-Recovery. Auf dem Free-Plan gibt es keine automatischen Backups.
-- Zusätzlich wöchentlich: `pg_dump "$DATABASE_URL" -Fc -f cwm_$(date +%F).dump` und die Datei außerhalb von Supabase ablegen.
-- Testweise wiederherstellen: `pg_restore -d <testdb> cwm_….dump`. Das einmal im Quartal ausprobieren.
+## Bestandteile auf dem Server
+| Teil | Aufgabe |
+|---|---|
+| PostgreSQL 16 | Datenbank inkl. Rechte (Row-Level-Security) |
+| PostgREST | interne Datenschnittstelle (nur im Server-Netz), prüft je Anfrage das Benutzer-Token |
+| Anwendung (Next.js) | Oberfläche, Anmeldung, Lexware-Abgleich alle 15 Min. |
+| Caddy | HTTPS-Zertifikat automatisch, leitet an die Anwendung |
+| Auslieferungs-Dienst | nimmt neue Versionen nur vom GitHub-Ablauf dieses Repos an (signierter Ausweis, kein Dauer-Schlüssel) |
+
+## Einmalig einrichten
+1. **Hetzner:** Projekt „Wholesale Manager“ anlegen → *Sicherheit → API-Tokens* → Token mit Lese- und Schreibrechten erzeugen.
+2. **GitHub:** im Repo *Settings → Secrets and variables → Actions → New repository secret*: Name `HCLOUD_TOKEN`, Wert = Hetzner-Token.
+3. **Server anlegen:** Läuft automatisch, sobald der Zweig `server-einrichten` hochgeladen wird (oder *Actions → Server anlegen (Hetzner) → Run workflow*). Ergebnis in der Zusammenfassung des Laufs: IP-Adresse und der **Einrichtungs-Link** (nur einmal gültig).
+4. **DNS bei Dogado:** für `lokmawelt.de` einen Eintrag `grosshandel`, Typ **A**, Wert = IPv4-Adresse aus Schritt 3.
+5. **Erste Version:** wird nach jedem erfolgreichen Test auf `main` automatisch eingespielt (oder *Actions → Ausliefern → Run workflow*).
+6. **Inhaber-Konto:** Einrichtungs-Link öffnen, Name, E-Mail und Passwort festlegen. Danach unter *Einstellungen* weitere Benutzer mit Rollen anlegen.
+7. **Lexware:** unter *Lexware* den API-Schlüssel einfügen (wird geprüft und verschlüsselt gespeichert), dann „Erstimport starten“.
+
+## Sicherungen
+- Täglich 03:15 Uhr Datenbanksicherung auf dem Server (14 Tage) + vor jedem Update.
+- Hetzner sichert zusätzlich täglich den ganzen Server (7 Tage).
+- Optional zweiter Ort (verschlüsselt, Hetzner Storage Box) inkl. Unterschriften/Dokumente und monatlichem Wiederherstellungstest: GitHub-Secrets `BACKUP_ZIEL` (z. B. `u123456@u123456.your-storagebox.de`), `BACKUP_ZIEL_PASSWORT`, `BACKUP_PASSWORT` hinterlegen – beim nächsten Ausliefern wird es eingerichtet.
 
 ## Sicherheit
-- Der `service_role`-Schlüssel und der Lexware-Schlüssel kommen nie in den Browser und nie in Git.
-- Der Lexware-Schlüssel liegt verschlüsselt in Supabase Vault (`get_lexware_api_key()` ist nur für `service_role` ausführbar, getestet).
-- Die Rechte werden in der Datenbank geprüft (RLS), nicht nur in der Oberfläche.
+- Keine Passwörter oder Schlüssel im Repository; alle Geheimnisse werden auf dem Server erzeugt und verlassen ihn nicht.
+- Datenbank und Datenschnittstelle sind von außen nicht erreichbar (Firewall: nur 80/443).
+- Rechte werden in der Datenbank erzwungen; Verkäufer/Lager/Fahrer sehen keine Einkaufsdaten (in der CI Ende-zu-Ende getestet).

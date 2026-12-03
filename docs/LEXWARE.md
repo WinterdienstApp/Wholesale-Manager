@@ -8,8 +8,7 @@ Geprüft gegen https://developers.lexware.io/docs/ (Dezember 2026).
 - Gateway `https://api.lexware.io`, höchstens **2 Anfragen pro Sekunde**. Der Client drosselt selbst und wiederholt bei HTTP 429.
 
 ## Einrichtung
-1. Den Schlüssel in Supabase Vault ablegen (SQL-Editor):
-   `select vault.create_secret('<API-KEY>', 'lexware_api_key');`
+1. In der App unter *Lexware* den Schlüssel einfügen und „Prüfen & speichern“ tippen. Er wird mit einer Leseanfrage geprüft und verschlüsselt auf dem Server gespeichert.
 2. In der App unter *Lexware* auf **„Erstimport starten“** tippen. Der Import holt alle Kunden seitenweise. Bei vielen Kunden dauert das wegen des Limits etwa 1 Sekunde pro 100 Kunden plus Puffer.
 3. Den **Importbericht** prüfen: neu übernommen, verknüpft, Prüfkandidaten, Fehler.
 4. Webhooks für sofortige Übernahme einrichten (optional, sonst greift der 15-Minuten-Abgleich). Dafür `LEXWARE_WEBHOOK_PUBLIC_KEY` mit dem Inhalt von `https://developers.lexware.io/webhookSignature/public/public_key.pub` setzen und `contact.created`, `contact.changed`, `contact.deleted`, `invoice.status.changed` und `payment.changed` auf `https://<deine-domain>/api/lexware/webhook` registrieren (`LexwareClient.subscribe`).

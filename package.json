@@ -2,22 +2,23 @@
   "name": "callebaut-wholesale-manager",
   "version": "0.1.0",
   "private": true,
-  "description": "Großhandelssoftware für Callebaut-Schokolade – Lager, Einkauf, Aufträge, Lexware-Office-Sync",
+  "description": "Großhandelssoftware für Callebaut-Schokolade – eigener Server (Hetzner), Lexware-Office-Sync",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "test:db": "bash supabase/tests/run.sh"
+    "test:db": "bash db/tests/run.sh",
+    "db:migrate": "tsx scripts/db-migrate.ts"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.5.2",
-    "@supabase/supabase-js": "^2.47.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "@supabase/postgrest-js": "^1.17.0",
+    "pg": "^8.13.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -26,7 +27,10 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "@types/pg": "^8.11.10"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

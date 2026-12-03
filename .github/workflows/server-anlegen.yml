@@ -1,0 +1,119 @@
+name: Server anlegen (Hetzner)
+
+# Legt den Server einmalig an. Läuft er schon, wird nichts verändert – nur seine Adresse angezeigt.
+on:
+  push:
+    branches: [server-einrichten]
+    paths: [".github/workflows/server-anlegen.yml", "deploy/**"]
+  workflow_dispatch:
+    inputs:
+      neu_aufsetzen:
+        description: "Vorhandenen Server LÖSCHEN und neu aufsetzen (IP-Adressen bleiben). Nur ohne wichtige Daten! Zum Bestätigen „ja-neu-aufsetzen“ eintragen."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: server-anlegen
+
+env:
+  SERVER_NAME: grosshandel-app
+  SERVER_TYPE: cx23
+  LOCATION: nbg1
+  DOMAIN: grosshandel.lokmawelt.de
+
+jobs:
+  anlegen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Server anlegen oder vorhandenen anzeigen
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          NEU: ${{ github.event.inputs.neu_aufsetzen }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HCLOUD_TOKEN:-}" ]; then echo "::error title=Hetzner-Schlüssel fehlt::Bitte HCLOUD_TOKEN unter Settings → Secrets and variables → Actions hinterlegen."; exit 1; fi
+          api() { curl -sS --fail-with-body -H "Authorization: Bearer $HCLOUD_TOKEN" -H "Content-Type: application/json" "$@"; }
+          H=https://api.hetzner.cloud/v1
+
+          existing=$(api "$H/servers?name=$SERVER_NAME" | jq -r '.servers[0].id // empty')
+          ip4_id=""; ip6_id=""
+          if [ -n "$existing" ] && [ "${NEU:-}" = "ja-neu-aufsetzen" ]; then
+            # IP-Adressen behalten (DNS-Eintrag bleibt gültig), dann Server löschen
+            srv=$(api "$H/servers/$existing")
+            ip4_id=$(echo "$srv" | jq -r '.server.public_net.ipv4.id')
+            ip6_id=$(echo "$srv" | jq -r '.server.public_net.ipv6.id')
+            for p in $ip4_id $ip6_id; do api -X PUT "$H/primary_ips/$p" -d '{"auto_delete": false}' >/dev/null; done
+            act=$(api -X DELETE "$H/servers/$existing" | jq -r '.action.id')
+            for i in $(seq 1 60); do
+              st=$(api "$H/actions/$act" | jq -r '.action.status'); [ "$st" = success ] && break
+              [ "$st" = error ] && { echo "Löschen fehlgeschlagen"; exit 1; }; sleep 3
+            done
+            echo "Alter Server gelöscht, IP-Adressen behalten"
+            existing=""
+          fi
+          if [ -n "$existing" ]; then
+            ip=$(api "$H/servers/$existing" | jq -r '.server.public_net.ipv4.ip')
+            ip6=$(api "$H/servers/$existing" | jq -r '.server.public_net.ipv6.ip' | sed 's#/64##; s#$#1#')
+            echo "ERGEBNIS: Server gibt es schon (nichts verändert). IPv4 $ip IPv6 $ip6"
+            echo "::notice title=Server-Adresse::IPv4 $ip – IPv6 $ip6"
+            echo "Server läuft schon. IPv4: \`$ip\` – IPv6: \`$ip6\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Firewall: nur Webseite (80/443) und Ping, kein Fernzugang (SSH)
+          fw=$(api "$H/firewalls?name=grosshandel-web" | jq -r '.firewalls[0].id // empty')
+          if [ -z "$fw" ]; then
+            fw=$(api -X POST "$H/firewalls" -d '{
+              "name": "grosshandel-web",
+              "labels": {"app": "grosshandel"},
+              "rules": [
+                {"direction": "in", "protocol": "tcp", "port": "80",  "source_ips": ["0.0.0.0/0", "::/0"], "description": "HTTP"},
+                {"direction": "in", "protocol": "tcp", "port": "443", "source_ips": ["0.0.0.0/0", "::/0"], "description": "HTTPS"},
+                {"direction": "in", "protocol": "udp", "port": "443", "source_ips": ["0.0.0.0/0", "::/0"], "description": "HTTP/3"},
+                {"direction": "in", "protocol": "icmp", "source_ips": ["0.0.0.0/0", "::/0"], "description": "Ping"}
+              ]}' | jq -r '.firewall.id')
+          fi
+
+          # Einmal-Code für den Einrichtungs-Link (steht nur in der Zusammenfassung dieses Laufs, nicht im Protokoll)
+          code=$(openssl rand -base64 36 | tr -d '\n=+/' | cut -c1-40)
+          DOMAIN="$DOMAIN" SETUP_CODE="$code" python3 deploy/cloud-init-bauen.py > /tmp/user-data.yml
+
+          if [ -n "$ip4_id" ]; then
+            pubnet=$(jq -n --argjson a "$ip4_id" --argjson b "$ip6_id" '{enable_ipv4: true, enable_ipv6: true, ipv4: $a, ipv6: $b}')
+          else
+            pubnet='{"enable_ipv4": true, "enable_ipv6": true}'
+          fi
+          body=$(jq -n --rawfile ud /tmp/user-data.yml --argjson fw "$fw" --argjson pn "$pubnet" \
+            --arg name "$SERVER_NAME" --arg type "$SERVER_TYPE" --arg loc "$LOCATION" '{
+              name: $name, server_type: $type, location: $loc, image: "ubuntu-24.04",
+              user_data: $ud, firewalls: [{firewall: $fw}], labels: {app: "grosshandel"},
+              public_net: $pn, start_after_create: true }')
+          res=$(api -X POST "$H/servers" -d "$body")
+          id=$(echo "$res" | jq -r '.server.id')
+          ip=$(echo "$res" | jq -r '.server.public_net.ipv4.ip')
+          ip6=$(echo "$res" | jq -r '.server.public_net.ipv6.ip' | sed 's#/64##; s#$#1#')
+
+          # Tägliche Sicherung des ganzen Servers durch Hetzner (7 Tage)
+          sleep 20
+          api -X POST "$H/servers/$id/actions/enable_backup" >/dev/null && echo "Sicherung eingeschaltet"
+
+          echo "ERGEBNIS: Server angelegt. IPv4 $ip IPv6 $ip6"
+          echo "::notice title=Server-Adresse::IPv4 $ip – IPv6 $ip6"
+          {
+            echo "## Server angelegt"
+            echo ""
+            echo "- IPv4-Adresse (für Dogado, Eintrag \`grosshandel\` bei lokmawelt.de, Typ A): \`$ip\`"
+            echo "- IPv6-Adresse (optional, Typ AAAA): \`$ip6\`"
+            echo ""
+            echo "## Ihr Einrichtungs-Link (nur einmal gültig, 14 Tage)"
+            echo ""
+            echo "Erst öffnen, wenn die Plattform erreichbar ist:"
+            echo ""
+            echo "https://$DOMAIN/einrichtung?code=$code"
+            echo ""
+            echo "Bitte nicht weitergeben. Nach dem Anlegen Ihres Zugangs ist der Link verbraucht."
+          } >> "$GITHUB_STEP_SUMMARY"

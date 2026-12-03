@@ -18,6 +18,7 @@ const NAV = [
   ["/einkauf", "Einkauf"],
   ["/rechnungen", "Rechnungen"],
   ["/einstellungen/lexware", "Lexware"],
+  ["/einstellungen/benutzer", "Einstellungen"],
 ] as const;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -31,6 +32,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 {label}
               </Link>
             ))}
+            <form action="/abmelden" method="post" className="ml-auto">
+              <button className="whitespace-nowrap rounded-lg px-3 py-2 text-xs opacity-70 hover:bg-cocoa-100 dark:hover:bg-cocoa-800">Abmelden</button>
+            </form>
           </nav>
         </header>
         <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>

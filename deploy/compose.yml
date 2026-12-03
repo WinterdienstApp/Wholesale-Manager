@@ -1,0 +1,57 @@
+# Läuft auf dem Server in /opt/grosshandel (Werte aus /opt/grosshandel/.env, nie im Repository)
+name: grosshandel
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:?}
+      POSTGRES_DB: grosshandel
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owner -d grosshandel"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  rest:
+    # Interne Datenschnittstelle – nur im Server-Netz, nicht von außen erreichbar
+    image: postgrest/postgrest:v12.2.3
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD:?}@db:5432/grosshandel
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET:?}
+      PGRST_DB_CHANNEL_ENABLED: "true"
+      PGRST_SERVER_PORT: "3001"
+  app:
+    image: ${APP_IMAGE:-ghcr.io/winterdienstapp/wholesale-manager:latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      rest:
+        condition: service_started
+    environment:
+      POSTGREST_URL: http://rest:3001
+      JWT_SECRET: ${JWT_SECRET:?}
+      INTEGRATIONS_KEY: ${INTEGRATIONS_KEY:?}
+      FILE_STORAGE_DIR: /data/files
+      LEXWARE_WEBHOOK_PUBLIC_KEY: ${LEXWARE_WEBHOOK_PUBLIC_KEY:-}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AUTO_JOBS: "1"
+      TZ: Europe/Berlin
+    volumes:
+      - files:/data/files
+    ports:
+      - "127.0.0.1:3000:3000"
+volumes:
+  dbdata:
+  files:

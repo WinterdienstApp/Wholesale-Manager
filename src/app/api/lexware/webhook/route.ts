@@ -4,7 +4,9 @@
  */
 import { NextResponse } from "next/server";
 import { parseWebhook, verifyLexwareSignature } from "@/integrations/lexware/client";
-import { serviceClient, syncEngine } from "@/lib/server";
+import { serviceClient } from "@/lib/server";
+import { runLexwareSync } from "@/lib/lexwareSync";
+import { refreshInvoiceStatuses } from "@/lib/invoiceStatus";
 
 export const runtime = "nodejs";
 
@@ -15,15 +17,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Ungültige Signatur" }, { status: 401 });
   }
   const ev = parseWebhook(raw);
-  const db = serviceClient();
+  const db = await serviceClient();
   const { error } = await db.from("lexware_events").insert({ event_type: ev.eventType, resource_id: ev.resourceId, event_date: ev.eventDate });
-  if (error?.code === "23505") return NextResponse.json({ duplicate: true }); // bereits verarbeitet
-
-  if (ev.eventType.startsWith("contact.")) {
-    const engine = await syncEngine();
-    await engine.pull();
-  }
-  // invoice.* / payment.changed: Rechnungsstatus und offene Beträge werden im Abgleichsjob aktualisiert
+  if (error?.code === "23505") return NextResponse.json({ duplicate: true });
+  if (ev.eventType.startsWith("contact.")) await runLexwareSync("webhook");
+  if (ev.eventType.startsWith("invoice.") || ev.eventType === "payment.changed") await refreshInvoiceStatuses([ev.resourceId]);
   await db.from("lexware_events").update({ processed_at: new Date().toISOString() }).match({ event_type: ev.eventType, resource_id: ev.resourceId, event_date: ev.eventDate });
   return NextResponse.json({ ok: true });
 }

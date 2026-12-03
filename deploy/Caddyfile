@@ -1,0 +1,18 @@
+# Webserver auf dem Server: HTTPS-Zertifikat automatisch (Let's Encrypt), leitet an die Anwendung weiter
+__DOMAIN__ {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	handle /_ausliefern* {
+		reverse_proxy 127.0.0.1:9000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+	# Anwendung (noch) nicht erreichbar, z. B. vor der ersten Auslieferung oder beim Neustart
+	handle_errors {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Der Wholesale Manager wird gerade eingerichtet oder aktualisiert. Bitte in ein paar Minuten erneut versuchen." 503
+	}
+}

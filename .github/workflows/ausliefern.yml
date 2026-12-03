@@ -1,0 +1,124 @@
+name: Ausliefern
+
+# Nach erfolgreichen Tests auf main: Abbild bauen und auf dem Server einspielen.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: ausliefern
+
+env:
+  DOMAIN: grosshandel.lokmawelt.de
+  IMAGE: ghcr.io/winterdienstapp/wholesale-manager
+
+jobs:
+  # Werden mehrere Pull Requests kurz hintereinander zusammengeführt, enden die Tests in
+  # beliebiger Reihenfolge. Ausgeliefert wird nur, wenn der getestete Stand noch der neueste
+  # auf main ist – sonst könnte ein älterer Stand einen neueren überschreiben.
+  pruefen:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      aktuell: ${{ steps.vergleich.outputs.aktuell }}
+    steps:
+      - id: vergleich
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GETESTET: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          neuester=$(gh api "repos/${{ github.repository }}/commits/main" -q .sha)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$neuester" = "$GETESTET" ]; then
+            echo "aktuell=ja" >> "$GITHUB_OUTPUT"
+            echo "Neuester Stand ($GETESTET) wird ausgeliefert."
+          else
+            echo "aktuell=nein" >> "$GITHUB_OUTPUT"
+            echo "::notice::Übersprungen: getestet $GETESTET, neuester Stand auf main ist $neuester – der wird nach seinen Tests ausgeliefert."
+          fi
+
+  bauen:
+    needs: pruefen
+    if: needs.pruefen.outputs.aktuell == 'ja'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Abbild bauen und ablegen
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          labels: org.opencontainers.image.source=https://github.com/WinterdienstApp/Wholesale-Manager
+          tags: ${{ env.IMAGE }}:latest,${{ env.IMAGE }}:${{ github.event.workflow_run.head_sha || github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - id: push
+        run: echo "image=${IMAGE}@${{ steps.build.outputs.digest }}" >> "$GITHUB_OUTPUT"
+
+  einspielen:
+    needs: bauen
+    runs-on: ubuntu-latest
+    permissions:
+      packages: read
+      id-token: write
+    steps:
+      - name: Ist der Server erreichbar?
+        id: check
+        run: |
+          if curl -sS -o /dev/null --max-time 15 "https://$DOMAIN/"; then
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::https://$DOMAIN ist noch nicht erreichbar (Server noch nicht angelegt, DNS-Eintrag bei Dogado oder Zertifikat fehlt noch). Nichts eingespielt."
+            echo "Server noch nicht erreichbar – nichts eingespielt. Später unter „Actions → Ausliefern → Run workflow“ erneut starten." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Neue Version einspielen
+        if: steps.check.outputs.ok == '1'
+        env:
+          REG: ${{ secrets.GITHUB_TOKEN }}
+          IMG: ${{ needs.bauen.outputs.image }}
+          # Zweiter Sicherungsort (optional) – nur wenn alle drei Geheimnisse in GitHub hinterlegt sind
+          BACKUP_ZIEL: ${{ secrets.BACKUP_ZIEL }}
+          BACKUP_ZIEL_PASSWORT: ${{ secrets.BACKUP_ZIEL_PASSWORT }}
+          BACKUP_PASSWORT: ${{ secrets.BACKUP_PASSWORT }}
+        run: |
+          set -euo pipefail
+          oidc=$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=grosshandel-ausliefern" | jq -r .value)
+          if [ -n "$BACKUP_ZIEL" ] && [ -n "$BACKUP_ZIEL_PASSWORT" ] && [ -n "$BACKUP_PASSWORT" ]; then
+            jq -n --arg i "$IMG" --arg t "$REG" --arg z "$BACKUP_ZIEL" --arg zp "$BACKUP_ZIEL_PASSWORT" --arg p "$BACKUP_PASSWORT" \
+              '{image: $i, registry_token: $t, backup: {ziel: $z, ziel_passwort: $zp, passwort: $p}}' > /tmp/auftrag.json
+            echo "Zweiter Sicherungsort: Zugang wird mitgeschickt."
+          else
+            jq -n --arg i "$IMG" --arg t "$REG" '{image: $i, registry_token: $t}' > /tmp/auftrag.json
+          fi
+          curl -sS -N --max-time 900 -X POST "https://$DOMAIN/_ausliefern" \
+            -H "Authorization: Bearer $oidc" -H "Content-Type: application/json" \
+            --data-binary @/tmp/auftrag.json | tee /tmp/antwort.txt || true
+          rm -f /tmp/auftrag.json
+          # Verbindung abgebrochen? Das Update läuft auf dem Server weiter – Ergebnis nachfragen
+          if ! grep -q "^ERGEBNIS: " /tmp/antwort.txt; then
+            echo "Verbindung unterbrochen – warte auf das Ergebnis vom Server …"
+            for i in $(seq 1 60); do
+              sleep 10
+              res=$(curl -s --max-time 10 "https://$DOMAIN/_ausliefern/stand" || true)
+              case "$res" in "ERGEBNIS: OK"*|"ERGEBNIS: FEHLER"*) echo "$res" | tee -a /tmp/antwort.txt; break;; esac
+            done
+          fi
+          grep -q "^ERGEBNIS: OK" /tmp/antwort.txt
