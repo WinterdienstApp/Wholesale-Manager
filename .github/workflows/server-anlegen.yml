@@ -73,8 +73,12 @@ jobs:
             ip6_id=$(echo "$pips" | jq -r '[.primary_ips[] | select(.assignee_id == null and .type == "ipv6")][0].id // empty')
             [ -n "$ip4_id" ] && echo "Freie IP-Adressen gefunden – werden wiederverwendet"
           fi
-          dc=""
-          if [ -n "$ip4_id" ]; then dc=$(api "$H/primary_ips/$ip4_id" | jq -r '.primary_ip.datacenter.name'); echo "Rechenzentrum der IP-Adressen: $dc"; fi
+          loc="$LOCATION"
+          if [ -n "$ip4_id" ]; then
+            l=$(api "$H/primary_ips/$ip4_id" | jq -r '.primary_ip.location.name // .primary_ip.datacenter.location.name // empty')
+            [ -n "$l" ] && loc="$l"
+            echo "Standort der IP-Adressen: $loc"
+          fi
 
           # Firewall: nur Webseite (80/443) und Ping, kein Fernzugang (SSH)
           fw=$(api "$H/firewalls?name=grosshandel-web" | jq -r '.firewalls[0].id // empty')
@@ -103,8 +107,8 @@ jobs:
           else
             pubnet='{"enable_ipv4": true, "enable_ipv6": true}'
           fi
-          # Mit behaltenen IP-Adressen muss der Server im selben Rechenzentrum entstehen
-          if [ -n "$dc" ]; then place=$(jq -n --arg d "$dc" '{datacenter: $d}'); else place=$(jq -n --arg l "$LOCATION" '{location: $l}'); fi
+          # Mit behaltenen IP-Adressen muss der Server am selben Standort entstehen
+          place=$(jq -n --arg l "$loc" '{location: $l}')
           body=$(jq -n --rawfile ud /tmp/user-data.yml --argjson fw "$fw" --argjson pn "$pubnet" --argjson place "$place" \
             --arg name "$SERVER_NAME" --arg type "$SERVER_TYPE" '{
               name: $name, server_type: $type, image: "ubuntu-24.04",
