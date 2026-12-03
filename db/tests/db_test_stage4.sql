@@ -16,3 +16,17 @@ do $$ declare n uuid; begin
   raise notice 'OK Wiederkehrende Bestellung als Entwurf';
 end $$;
 reset role;
+update customers set phone = '+49 (0)171 / 234 5678' where id = '33333333-0000-0000-0000-000000000001';
+do $$ begin
+  assert customer_by_phone('491712345678') = '33333333-0000-0000-0000-000000000001', 'Telefon-Zuordnung';
+  assert customer_by_phone('4930999999') is null, 'keine falsche Zuordnung';
+  raise notice 'OK Kunde per WhatsApp-Nummer erkannt';
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002', false);
+do $$ begin
+  begin insert into whatsapp_messages(wa_message_id, from_phone, type, received_at) values ('x','1','text',now()); raise exception 'FAIL';
+  exception when insufficient_privilege then null; end;
+  raise notice 'OK Nachrichten nur über den geprüften Webhook';
+end $$;
+reset role;

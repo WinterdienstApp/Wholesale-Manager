@@ -14,11 +14,11 @@
 - Sicherung am zweiten Ort einrichten (Hetzner Storage Box + 3 GitHub-Secrets, siehe INSTALLATION.md).
 
 ## Optional / Entscheidung von dir
-- **KI-Anbieter** (für freie Fragen an den Assistenten und automatisches Auslesen von Rechnungen). Sprachaufträge und die Kernfragen funktionieren schon ohne.
-- **Pamyra:** nachfragen, ob es eine Versender-API gibt. Bis dahin: Angebot auf pamyra.de, Buchungsnummer/Kosten in der Lieferung erfassen.
-- **WhatsApp Business API:** nur mit verifiziertem Meta-Business-Konto; Aufträge per WhatsApp lassen sich bis dahin per Sprach-/Texteingabe übernehmen.
+- **KI-Anbieter:** eingebaut (Claude von Anthropic). Aktiv, sobald unter Einstellungen ein API-Schlüssel (console.anthropic.com) hinterlegt ist.
+- **Pamyra:** keine öffentliche Versender-API (erneut geprüft 03.12.2026). Anfrage an Pamyra vorbereitet; bis dahin Angebot auf pamyra.de holen und Buchungsnummer/Kosten in der Lieferung erfassen. Der Speditions-Adapter ist vorbereitet.
+- **WhatsApp:** Eingang eingebaut. Aktiv nach Einrichtung eines Meta-Business-Kontos mit eigener WhatsApp-Business-Nummer (Anleitung auf der Seite „WhatsApp“).
 - Zahlungseingänge je Buchungstag (Tagesabschluss) – Lexware liefert offene Beträge, nicht den Zahlungstag je Rechnung über die Belegliste.
-- Sammel- und wiederkehrende Bestellungen in der Oberfläche (Datenmodell vorbereitet).
+- Wiederkehrende Bestellungen: umgesetzt. Sammelbestellungen: bitte genauer beschreiben, was gemeint ist.
 
 ## Bewusst nicht entwickelt (laut Auftrag)
 Chargen- und MHD-Verwaltung, Tourenplanung, Routenoptimierung.

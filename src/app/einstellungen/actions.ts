@@ -4,6 +4,7 @@ import { currentUser, serviceClient, userClient } from "@/lib/server";
 import { encryptSecret } from "@/lib/secrets";
 import { hashPassword } from "@/lib/password";
 import { LexwareClient } from "@/integrations/lexware/client";
+import { AnthropicClient, DEFAULT_MODEL } from "@/integrations/ai/anthropic";
 import { backWithError, backWithInfo, numOrNull, str } from "@/lib/forms";
 
 export async function saveLexwareKey(f: FormData) {
@@ -73,4 +74,29 @@ export async function changeOwnPassword(f: FormData) {
   }
   await (await serviceClient()).rpc("auth_set_password", { p_user: me.id, p_password_hash: hash });
   backWithInfo(path, "Passwort geändert.");
+}
+
+export async function saveAiKey(f: FormData) {
+  const path = "/einstellungen/benutzer";
+  const me = await currentUser();
+  if (!me?.can("integrations.manage")) backWithError(path, "Keine Berechtigung");
+  const key = String(f.get("api_key") ?? "").trim();
+  if (f.get("off") === "1") {
+    await (await userClient()).from("integration_settings").update({ enabled: false }).eq("provider", "anthropic");
+    revalidatePath(path);
+    backWithInfo(path, "KI-Anbieter ausgeschaltet.");
+  }
+  if (key.length < 20) backWithError(path, "Bitte den vollständigen API-Schlüssel einfügen.");
+  try {
+    await new AnthropicClient(key).check();
+  } catch (e) {
+    backWithError(path, (e as Error).message);
+  }
+  const { error } = await (await userClient()).from("integration_settings").upsert({
+    provider: "anthropic", secret_enc: encryptSecret(key), secret_hint: key.slice(-4), enabled: true,
+    config: { model: str(f.get("model")) ?? DEFAULT_MODEL }, updated_at: new Date().toISOString(),
+  });
+  if (error) backWithError(path, error);
+  revalidatePath(path);
+  backWithInfo(path, "KI-Schlüssel geprüft und verschlüsselt gespeichert.");
 }

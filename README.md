@@ -28,7 +28,7 @@ Legende: ✅ implementiert und automatisch getestet · 🖥️ Oberfläche ferti
 | Bereich | Status | Anmerkung |
 |---|---|---|
 | Server bei Hetzner, Auslieferung, Sicherungen | ✅ 🔌 | Abbild wird bei jedem grünen Test gebaut; Server-Anlage braucht `HCLOUD_TOKEN` + DNS |
-| Datenbank, Rollen, RLS, Audit-Log | ✅ | CI: Migrationen, 25 DB-Prüfungen, Ende-zu-Ende über PostgREST |
+| Datenbank, Rollen, RLS, Audit-Log | ✅ | CI: Migrationen, 28 DB-Prüfungen, Ende-zu-Ende über PostgREST |
 | Anmeldung, Einrichtungs-Link, Benutzer & Rollen | ✅ 🖥️ | scrypt, signierte Sitzung, Sperren wirkt sofort |
 | Lexware: Erstimport, Sync beidseitig, Dubletten, Konflikte, Webhooks | ✅ 🖥️ 🔌 | Live-Test braucht deinen API-Schlüssel (Tarif XL) |
 | Rechnungsentwürfe → Lexware, Rechnungsstatus/offene Beträge zurück | ✅ 🖥️ 🔌 | Feldnamen der Belegliste vor Produktivbetrieb mit echtem Konto prüfen |
@@ -40,13 +40,14 @@ Legende: ✅ implementiert und automatisch getestet · 🖥️ Oberfläche ferti
 | Anfangsinventur (Maske, CSV-Import, Buchen, Korrektur, Einstand nachtragen) | ✅ 🖥️ | |
 | Lager, mehrere Standorte, Umlagerung, Prognose & Nachbestellvorschlag | ✅ 🖥️ | |
 | Sprachauftrag (Spracherkennung des Geräts → Entwurf → Freigabe) | ✅ 🖥️ | regelbasiert, ohne KI-Anbieter; Rückfragen bei Unklarheit |
-| Assistent / Tagesabschluss (Kernfragen aus echten Daten mit Rechenweg) | ✅ 🖥️ | freie Fragen außerhalb der Beispiele: KI-Anbieter nötig 🔌 |
+| Assistent / Tagesabschluss (Kernfragen aus echten Daten mit Rechenweg) | ✅ 🖥️ | freie Fragen über Claude (Anthropic): KI wählt App-Berechnungen, erfindet keine Zahlen – 🔌 API-Schlüssel in Einstellungen |
 | Kundenassistent (Rhythmus, sinkend, inaktiv 30/60/90) | ✅ 🖥️ | keine automatische Kontaktaufnahme |
 | Einkaufspreisvergleich, Finanz- & Liquiditätsübersicht, Zahlungserinnerungen | ✅ 🖥️ | Erinnerungen werden vorbereitet, Versand durch dich |
 | Fahrzeuge & Kosten, Vergleich eigene Lieferung / Spedition | ✅ 🖥️ | |
-| Dokumente & Lieferantenrechnungen | 🖥️ | Upload + geprüfte Erfassung; automatisches Auslesen 🔌 (KI-Anbieter) |
+| Dokumente & Lieferantenrechnungen | ✅ 🖥️ 🔌 | Upload, „Mit KI auslesen“ → Vorschlag → Übernahme erst nach Prüfung |
 | Pamyra | 🔌 | keine öffentliche Versender-API gefunden – Speditionsdaten werden manuell erfasst |
-| WhatsApp Business | ⬜ 🔌 | braucht verifiziertes Meta-Business-Konto; bewusst nicht ohne deine Entscheidung |
+| WhatsApp-Eingang (Meta Cloud API) | ✅ 🖥️ 🔌 | eingehende Nachrichten → Auftragsvorschlag, Kunde per Telefonnummer; kein automatischer Versand. Braucht Meta-Business-Konto |
+| Wiederkehrende Bestellungen | ✅ 🖥️ | fällige Vorlagen auf der Startseite, Entwurf erst auf Knopfdruck |
 | Chargen, MHD, Tourenplanung | – | laut Auftrag nicht entwickeln |
 
 ## Tests
@@ -58,7 +59,7 @@ npm run test:db   # Migrationen + RLS/Bestand/Rechnungs-/Anmelde-Tests gegen Pos
 # CI zusätzlich: Ende-zu-Ende über PostgREST (tests/integration)
 ```
 
-Letzter Lauf (GitHub-CI): 38/38 Logiktests, 25/25 Datenbankprüfungen, Ende-zu-Ende über die Datenschnittstelle, Build und Server-Abbild erfolgreich.
+Letzter Lauf (GitHub-CI): 41/41 Logiktests, 28/28 Datenbankprüfungen, Ende-zu-Ende über die Datenschnittstelle, Build und Server-Abbild erfolgreich.
 
 ## Installation
 

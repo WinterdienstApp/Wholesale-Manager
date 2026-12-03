@@ -1,7 +1,8 @@
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { currentUser, userClient } from "@/lib/server";
-import { saveFile } from "@/lib/files";
+import { loadFile, saveFile } from "@/lib/files";
+import { aiReadInvoice } from "@/lib/ai";
 import { backWithError, backWithInfo, numOrNull, str } from "@/lib/forms";
 import { Badge, Card, ErrorBox, Field, InfoBox, PageTitle, Select, btn, date, money } from "@/lib/ui";
 
@@ -38,6 +39,41 @@ async function upload(f: FormData) {
   revalidatePath(path);
   backWithInfo(path, "Dokument gespeichert.");
 }
+async function readWithAi(docId: string) {
+  "use server";
+  const path = "/einkauf/dokumente";
+  const db = await userClient();
+  const { data: d } = await db.from("documents").select("file_path, mime").eq("id", docId).single();
+  if (!d) backWithError(path, "Dokument nicht gefunden");
+  let extracted: Record<string, unknown>;
+  try {
+    const buf = await loadFile(d.file_path);
+    extracted = await aiReadInvoice({ mime: d.mime ?? (d.file_path.endsWith(".pdf") ? "application/pdf" : "image/jpeg"), base64: buf.toString("base64") });
+  } catch (e) {
+    backWithError(path, (e as Error).message);
+  }
+  await db.from("documents").update({ extracted, verified: false }).eq("id", docId);
+  revalidatePath(path);
+  backWithInfo(path, "Ausgelesen – bitte Vorschlag prüfen und übernehmen.");
+}
+
+/** Geprüften KI-Vorschlag als Lieferanten-/Speditionsrechnung übernehmen */
+async function acceptExtraction(docId: string, f: FormData) {
+  "use server";
+  const path = "/einkauf/dokumente";
+  const db = await userClient();
+  const { data: d } = await db.from("documents").select("file_path").eq("id", docId).single();
+  const { error } = await db.from("supplier_invoices").insert({
+    supplier_id: str(f.get("supplier_id")), kind: f.get("spedition") === "on" ? "spedition" : "ware", invoice_number: str(f.get("invoice_number")),
+    invoice_date: str(f.get("invoice_date")), amount_net: numOrNull(f.get("amount_net")), amount_gross: numOrNull(f.get("amount_gross")),
+    due_date: str(f.get("due_date")), file_path: d?.file_path, document_id: docId, verified: true,
+  });
+  if (error) backWithError(path, error);
+  await db.from("documents").update({ verified: true }).eq("id", docId);
+  revalidatePath(path);
+  backWithInfo(path, "Rechnung übernommen.");
+}
+
 async function markPaid(id: string) {
   "use server";
   await (await userClient()).from("supplier_invoices").update({ paid_at: new Date().toISOString().slice(0, 10) }).eq("id", id);
@@ -91,7 +127,33 @@ export default async function Dokumente({ searchParams }: { searchParams: Promis
         </ul>
       </Card>
       <Card title="Alle Dokumente">
-        <ul className="text-sm">{(docs ?? []).map((d) => <li key={d.id}>{date(d.uploaded_at)} · {KIND[d.kind] ?? d.kind} · <a className="underline" href={`/api/dateien/${d.file_path}`} target="_blank" rel="noreferrer">{d.title ?? d.file_path}</a></li>)}</ul>
+        <ul className="divide-y divide-cocoa-100 text-sm">
+          {(docs ?? []).map((d) => {
+            const x = d.extracted as Record<string, string | number | boolean | null> | null;
+            const linked = (inv ?? []).some((i) => i.document_id === d.id);
+            return (
+              <li key={d.id} className="space-y-2 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{date(d.uploaded_at)} · {KIND[d.kind] ?? d.kind} · <a className="underline" href={`/api/dateien/${d.file_path}`} target="_blank" rel="noreferrer">{d.title ?? d.file_path}</a> {linked && <Badge tone="ok">erfasst</Badge>}</span>
+                  {!linked && ["lieferantenrechnung", "speditionsrechnung"].includes(d.kind) && <form action={readWithAi.bind(null, d.id)}><button className="text-xs underline">Mit KI auslesen</button></form>}
+                </div>
+                {x && !linked && (
+                  <form action={acceptExtraction.bind(null, d.id)} className="grid gap-2 rounded-lg bg-amber-50 p-2 text-cocoa-900 sm:grid-cols-4">
+                    <p className="text-xs sm:col-span-4">KI-Vorschlag{x.lieferant ? ` – Lieferant laut Rechnung: ${x.lieferant}` : ""}{x.transportkosten ? ` – Transportkosten: ${money(x.transportkosten as number)}` : ""}. Bitte prüfen, korrigieren und übernehmen.</p>
+                    <Select label="Lieferant/Spedition" name="supplier_id" defaultValue={(suppliers ?? []).find((s) => x.lieferant && String(x.lieferant).toLowerCase().includes(s.name.toLowerCase()))?.id ?? ""}><option value="">–</option>{(suppliers ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
+                    <Field label="Rechnungsnummer" name="invoice_number" defaultValue={(x.rechnungsnummer as string) ?? ""} />
+                    <Field label="Rechnungsdatum" name="invoice_date" type="date" defaultValue={(x.rechnungsdatum as string) ?? ""} />
+                    <Field label="Fällig am" name="due_date" type="date" defaultValue={(x.faellig_am as string) ?? ""} />
+                    <Field label="Netto €" name="amount_net" inputMode="decimal" defaultValue={x.netto != null ? String(x.netto).replace(".", ",") : ""} />
+                    <Field label="Brutto €" name="amount_gross" inputMode="decimal" defaultValue={x.brutto != null ? String(x.brutto).replace(".", ",") : ""} />
+                    <label className="flex items-end gap-2 text-sm"><input type="checkbox" name="spedition" defaultChecked={!!x.ist_speditionsrechnung || d.kind === "speditionsrechnung"} /> Speditionsrechnung</label>
+                    <div className="flex items-end"><button className={btn.primary}>Geprüft – übernehmen</button></div>
+                  </form>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </Card>
     </div>
   );
