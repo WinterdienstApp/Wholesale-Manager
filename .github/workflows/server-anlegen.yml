@@ -66,6 +66,16 @@ jobs:
             exit 0
           fi
 
+          # Kein Server vorhanden: freie (behaltene) IP-Adressen dieses Projekts wiederverwenden
+          if [ -z "$ip4_id" ]; then
+            pips=$(api "$H/primary_ips?per_page=50")
+            ip4_id=$(echo "$pips" | jq -r '[.primary_ips[] | select(.assignee_id == null and .type == "ipv4")][0].id // empty')
+            ip6_id=$(echo "$pips" | jq -r '[.primary_ips[] | select(.assignee_id == null and .type == "ipv6")][0].id // empty')
+            [ -n "$ip4_id" ] && echo "Freie IP-Adressen gefunden – werden wiederverwendet"
+          fi
+          dc=""
+          if [ -n "$ip4_id" ]; then dc=$(api "$H/primary_ips/$ip4_id" | jq -r '.primary_ip.datacenter.name'); echo "Rechenzentrum der IP-Adressen: $dc"; fi
+
           # Firewall: nur Webseite (80/443) und Ping, kein Fernzugang (SSH)
           fw=$(api "$H/firewalls?name=grosshandel-web" | jq -r '.firewalls[0].id // empty')
           if [ -z "$fw" ]; then
@@ -85,16 +95,28 @@ jobs:
           DOMAIN="$DOMAIN" SETUP_CODE="$code" python3 deploy/cloud-init-bauen.py > /tmp/user-data.yml
 
           if [ -n "$ip4_id" ]; then
-            pubnet=$(jq -n --argjson a "$ip4_id" --argjson b "$ip6_id" '{enable_ipv4: true, enable_ipv6: true, ipv4: $a, ipv6: $b}')
+            if [ -n "$ip6_id" ]; then
+              pubnet=$(jq -n --argjson a "$ip4_id" --argjson b "$ip6_id" '{enable_ipv4: true, enable_ipv6: true, ipv4: $a, ipv6: $b}')
+            else
+              pubnet=$(jq -n --argjson a "$ip4_id" '{enable_ipv4: true, enable_ipv6: true, ipv4: $a}')
+            fi
           else
             pubnet='{"enable_ipv4": true, "enable_ipv6": true}'
           fi
-          body=$(jq -n --rawfile ud /tmp/user-data.yml --argjson fw "$fw" --argjson pn "$pubnet" \
-            --arg name "$SERVER_NAME" --arg type "$SERVER_TYPE" --arg loc "$LOCATION" '{
-              name: $name, server_type: $type, location: $loc, image: "ubuntu-24.04",
+          # Mit behaltenen IP-Adressen muss der Server im selben Rechenzentrum entstehen
+          if [ -n "$dc" ]; then place=$(jq -n --arg d "$dc" '{datacenter: $d}'); else place=$(jq -n --arg l "$LOCATION" '{location: $l}'); fi
+          body=$(jq -n --rawfile ud /tmp/user-data.yml --argjson fw "$fw" --argjson pn "$pubnet" --argjson place "$place" \
+            --arg name "$SERVER_NAME" --arg type "$SERVER_TYPE" '{
+              name: $name, server_type: $type, image: "ubuntu-24.04",
               user_data: $ud, firewalls: [{firewall: $fw}], labels: {app: "grosshandel"},
-              public_net: $pn, start_after_create: true }')
-          res=$(api -X POST "$H/servers" -d "$body")
+              public_net: $pn, start_after_create: true } + $place')
+          res=""
+          for try in 1 2 3 4 5 6; do
+            if res=$(api -X POST "$H/servers" -d "$body"); then break; fi
+            echo "Hetzner meldet (Versuch $try): $(echo "$res" | jq -c '.error // .' 2>/dev/null || echo "$res")"
+            [ "$try" = 6 ] && exit 1
+            sleep 20
+          done
           id=$(echo "$res" | jq -r '.server.id')
           ip=$(echo "$res" | jq -r '.server.public_net.ipv4.ip')
           ip6=$(echo "$res" | jq -r '.server.public_net.ipv6.ip' | sed 's#/64##; s#$#1#')
