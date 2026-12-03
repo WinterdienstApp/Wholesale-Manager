@@ -48,8 +48,13 @@ set -euo pipefail
 umask 077
 cd /opt/grosshandel
 [ -f .env ] && exit 0
+IP4=$(curl -s --max-time 10 http://169.254.169.254/hetzner/v1/metadata/public-ipv4 || true)
+ALT=""
+[ -n "$IP4" ] && ALT="$(echo "$IP4" | tr . -).sslip.io"
+if [ -n "$ALT" ]; then sed -i "s/__ALT_DOMAIN__/$ALT/" /etc/caddy/Caddyfile; else sed -i "s/, __ALT_DOMAIN__//" /etc/caddy/Caddyfile; fi
 cat > .env <<EOT
 DOMAIN={domain}
+ALT_DOMAIN=$ALT
 OWNER_DB_PASSWORD=$(openssl rand -hex 24)
 AUTHENTICATOR_PASSWORD=$(openssl rand -hex 32)
 JWT_SECRET=$(openssl rand -hex 32)

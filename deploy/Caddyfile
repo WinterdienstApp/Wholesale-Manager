@@ -1,5 +1,6 @@
-# Webserver auf dem Server: HTTPS-Zertifikat automatisch (Let's Encrypt), leitet an die Anwendung weiter
-__DOMAIN__ {
+# Webserver auf dem Server: HTTPS-Zertifikat automatisch (Let's Encrypt), leitet an die Anwendung weiter.
+# __ALT_DOMAIN__ = Ersatzadresse <ip-mit-strichen>.sslip.io – funktioniert ohne eigenen DNS-Eintrag.
+__DOMAIN__, __ALT_DOMAIN__ {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
 	handle /_ausliefern* {

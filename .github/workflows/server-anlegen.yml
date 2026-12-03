@@ -35,6 +35,8 @@ jobs:
           NEU: ${{ github.event.inputs.neu_aufsetzen }}
         run: |
           set -euo pipefail
+          # Neu aufsetzen auch per Datei deploy/NEU_AUFSETZEN (Inhalt „ja-neu-aufsetzen“) im Zweig server-einrichten
+          if [ -z "${NEU:-}" ] && [ "$GITHUB_REF_NAME" = "server-einrichten" ] && [ -f deploy/NEU_AUFSETZEN ]; then NEU=$(tr -d '[:space:]' < deploy/NEU_AUFSETZEN); fi
           if [ -z "${HCLOUD_TOKEN:-}" ]; then echo "::error title=Hetzner-Schlüssel fehlt::Bitte HCLOUD_TOKEN unter Settings → Secrets and variables → Actions hinterlegen."; exit 1; fi
           api() { curl -sS --fail-with-body -H "Authorization: Bearer $HCLOUD_TOKEN" -H "Content-Type: application/json" "$@"; }
           H=https://api.hetzner.cloud/v1
@@ -114,6 +116,10 @@ jobs:
             echo "Erst öffnen, wenn die Plattform erreichbar ist:"
             echo ""
             echo "https://$DOMAIN/einrichtung?code=$code"
+            echo ""
+            echo "Solange der DNS-Eintrag noch fehlt, über die Ersatzadresse:"
+            echo ""
+            echo "https://$(echo "$ip" | tr . -).sslip.io/einrichtung?code=$code"
             echo ""
             echo "Bitte nicht weitergeben. Nach dem Anlegen Ihres Zugangs ist der Link verbraucht."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -12,6 +12,8 @@ concurrency: ausliefern
 
 env:
   DOMAIN: grosshandel.lokmawelt.de
+  # Ersatzadresse ohne eigenen DNS-Eintrag (IP des Servers mit Strichen + .sslip.io)
+  ALT_DOMAIN: 5-75-166-73.sslip.io
   IMAGE: ghcr.io/winterdienstapp/wholesale-manager
 
 jobs:
@@ -83,7 +85,10 @@ jobs:
         id: check
         run: |
           if curl -sS -o /dev/null --max-time 15 "https://$DOMAIN/"; then
-            echo "ok=1" >> "$GITHUB_OUTPUT"
+            echo "ok=1" >> "$GITHUB_OUTPUT"; echo "TARGET=$DOMAIN" >> "$GITHUB_ENV"
+          elif curl -sS -o /dev/null --max-time 15 "https://$ALT_DOMAIN/"; then
+            echo "::notice::$DOMAIN noch nicht erreichbar (DNS fehlt) – spiele über die Ersatzadresse $ALT_DOMAIN ein."
+            echo "ok=1" >> "$GITHUB_OUTPUT"; echo "TARGET=$ALT_DOMAIN" >> "$GITHUB_ENV"
           else
             echo "::warning::https://$DOMAIN ist noch nicht erreichbar (Server noch nicht angelegt, DNS-Eintrag bei Dogado oder Zertifikat fehlt noch). Nichts eingespielt."
             echo "Server noch nicht erreichbar – nichts eingespielt. Später unter „Actions → Ausliefern → Run workflow“ erneut starten." >> "$GITHUB_STEP_SUMMARY"
@@ -108,7 +113,7 @@ jobs:
           else
             jq -n --arg i "$IMG" --arg t "$REG" '{image: $i, registry_token: $t}' > /tmp/auftrag.json
           fi
-          curl -sS -N --max-time 900 -X POST "https://$DOMAIN/_ausliefern" \
+          curl -sS -N --max-time 900 -X POST "https://$TARGET/_ausliefern" \
             -H "Authorization: Bearer $oidc" -H "Content-Type: application/json" \
             --data-binary @/tmp/auftrag.json | tee /tmp/antwort.txt || true
           rm -f /tmp/auftrag.json
@@ -117,7 +122,7 @@ jobs:
             echo "Verbindung unterbrochen – warte auf das Ergebnis vom Server …"
             for i in $(seq 1 60); do
               sleep 10
-              res=$(curl -s --max-time 10 "https://$DOMAIN/_ausliefern/stand" || true)
+              res=$(curl -s --max-time 10 "https://$TARGET/_ausliefern/stand" || true)
               case "$res" in "ERGEBNIS: OK"*|"ERGEBNIS: FEHLER"*) echo "$res" | tee -a /tmp/antwort.txt; break;; esac
             done
           fi
