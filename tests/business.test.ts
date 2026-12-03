@@ -138,6 +138,12 @@ test("T4 Lexware-Erstimport: alle Kunden, verknüpft, keine Dubletten, unklare F
   assert.equal(all.length, 252);
   assert.equal(all.find((c) => c.id === "local-mueller")!.lexwareId, lxNum);
   assert.equal(all.find((c) => c.id === "local-mueller")!.internal.notes, "zahlt bar"); // interne Notiz bleibt
+  // Erstverknüpfung: abweichender Name -> Konflikt statt Überschreiben, leere USt-ID -> aus Lexware übernommen
+  const m = all.find((c) => c.id === "local-mueller")!;
+  assert.equal(m.syncStatus, "conflict");
+  assert.deepEqual(rep.conflicts.map((c) => c.field), ["companyName"]);
+  assert.equal(m.values.vatId, "DE123456789");
+  assert.equal(lx.calls.update, 0);
   // zweiter Lauf erzeugt nichts Neues
   const rep2 = await engine.pull();
   assert.equal(rep2.imported, 0);

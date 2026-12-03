@@ -174,6 +174,19 @@ export function threeWayMerge(base: SyncValues, local: SyncValues, remote: SyncV
   return { merged, pushFields, pullFields, conflicts };
 }
 
+/**
+ * Basis für die erste Verknüpfung eines App-Kunden mit einem Lexware-Kontakt (noch kein gemeinsamer Stand):
+ * - App-Feld leer      -> Lexware-Wert übernehmen
+ * - gleiche Werte      -> nichts tun
+ * - unterschiedlich    -> Konflikt (keine Seite gewinnt automatisch)
+ */
+const NO_BASE = "\u0000";
+export function initialLinkBase(local: SyncValues, remote: SyncValues): SyncValues {
+  const b = {} as SyncValues;
+  for (const f of SYNC_FIELDS) b[f] = !local[f] ? "" : local[f] === remote[f] ? remote[f] : NO_BASE;
+  return b;
+}
+
 /* ---------- Repository-Port ---------- */
 
 export interface CustomerRepo {
@@ -251,7 +264,7 @@ export class CustomerSyncEngine {
           // Verknüpfen eines bestehenden lokalen Kunden (Kundennummer / USt-ID)
           strong.lexwareId = r.id;
           strong.customerNumber = r.roles.customer?.number ?? strong.customerNumber;
-          strong.base = remoteVals;
+          strong.base = undefined; // sichere Erstbasis in applyRemote: abweichende Werte -> Konflikt statt Überschreiben
           report.linked++;
         }
         if (strong.lexwareVersion === r.version && strong.base) {
@@ -267,7 +280,7 @@ export class CustomerSyncEngine {
   }
 
   private async applyRemote(local: LocalCustomer, r: LxContact, remoteVals: SyncValues, report: SyncReport) {
-    const base = local.base ?? remoteVals;
+    const base = local.base ?? initialLinkBase(local.values, remoteVals);
     const m = threeWayMerge(base, local.values, remoteVals);
     local.values = m.merged;
     local.lexwareVersion = r.version;

@@ -79,11 +79,11 @@ export class SupabaseCustomerRepo implements CustomerRepo {
 export class SupabaseConflictStore implements ConflictStore {
   constructor(private db: SupabaseClient) {}
   async add(c: FieldConflict) {
-    const { error } = await this.db.from("sync_conflicts").upsert(
-      { customer_id: c.customerId, field: c.field, base_value: c.base, local_value: c.local, remote_value: c.remote, remote_changed_at: c.remoteChangedAt ?? null },
-      { onConflict: "customer_id,field", ignoreDuplicates: true },
-    );
-    if (error) throw error;
+    // Partieller Unique-Index (ein offener Konflikt je Feld) -> doppelte Meldung (23505) ignorieren
+    const { error } = await this.db.from("sync_conflicts").insert({
+      customer_id: c.customerId, field: c.field, base_value: c.base, local_value: c.local, remote_value: c.remote, remote_changed_at: c.remoteChangedAt ?? null,
+    });
+    if (error && error.code !== "23505") throw error;
   }
   async openFor(customerId: string) {
     const { data, error } = await this.db.from("sync_conflicts").select("*").eq("customer_id", customerId).is("resolved_at", null);

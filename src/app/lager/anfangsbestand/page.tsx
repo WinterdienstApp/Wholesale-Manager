@@ -48,7 +48,7 @@ export default function Anfangsbestand() {
   async function save() {
     setStatus("Speichere …");
     const res = await fetch("/api/opening", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date, rows }) });
-    setStatus(res.ok ? "Gespeichert (Entwurf). Zum Abschluss „Anfangsinventur buchen“." : `Fehler: ${(await res.json().catch(() => ({}))).error ?? res.status}`);
+    setStatus(res.ok ? "Gespeichert (Entwurf). Zum Abschluss unter „Lager“ auf „Alle als Eröffnungsbestand buchen“ tippen." : `Fehler: ${(await res.json().catch(() => ({}))).error ?? res.status}`);
   }
 
   return (

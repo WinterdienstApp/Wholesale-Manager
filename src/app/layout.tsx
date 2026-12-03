@@ -11,8 +11,12 @@ export const viewport: Viewport = { themeColor: "#4a2b18", width: "device-width"
 
 const NAV = [
   ["/", "Start"],
+  ["/auftraege", "Aufträge"],
   ["/kunden", "Kunden"],
-  ["/lager/anfangsbestand", "Anfangsbestand"],
+  ["/produkte", "Produkte"],
+  ["/lager", "Lager"],
+  ["/einkauf", "Einkauf"],
+  ["/rechnungen", "Rechnungen"],
   ["/einstellungen/lexware", "Lexware"],
 ] as const;
 
