@@ -17,3 +17,11 @@ __DOMAIN__, __ALT_DOMAIN__ {
 		respond "Der Wholesale Manager wird gerade eingerichtet oder aktualisiert. Bitte in ein paar Minuten erneut versuchen." 503
 	}
 }
+
+# Standruf (Bestellruf zwischen zwei Ständen) – eigenes Programm unter eigener Adresse
+standruf.__ALT_DOMAIN__ {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:3100 {
+		flush_interval -1
+	}
+}
