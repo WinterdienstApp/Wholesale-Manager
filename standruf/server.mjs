@@ -86,7 +86,7 @@ function aufraeumen() {
   for (const [k, s] of Object.entries(d.sitzungen)) if (s.bis < jetzt) delete d.sitzungen[k];
   for (const [id, t] of Object.entries(d.teams)) {
     const vorher = t.meldungen.length;
-    t.meldungen = t.meldungen.filter((m) => (m.status === "offen" ? jetzt - m.at < TAG : jetzt - m.um < 3_600_000));
+    t.meldungen = t.meldungen.filter((m) => (m.status === "offen" || m.status === "arbeit" ? jetzt - m.at < TAG : jetzt - m.um < 3_600_000));
     if (t.meldungen.length !== vorher) verteilen(id);
   }
   sichern();
@@ -118,6 +118,9 @@ async function lesen(req) {
   return b;
 }
 const wort = (v) => (typeof v === "string" ? v : "");
+
+// Neuer Stand einer Meldung -> von welchem Stand aus er erlaubt ist
+const WECHSEL = { arbeit: ["offen"], fertig: ["offen", "arbeit"], storno: ["offen"], offen: ["arbeit", "fertig"] };
 
 const wege = {
   async registrieren(req, res, ip) {
@@ -174,11 +177,14 @@ const wege = {
   },
   async status(req) {
     const n = wer(req), b = await lesen(req), m = d.teams[n.team].meldungen.find((x) => x.id === b.id);
-    if (!m || !["offen", "fertig", "storno"].includes(b.status)) throw new Fehler(400, "Diese Meldung gibt es nicht mehr.");
-    const vorher = m.status;
+    const vorher = m?.status;
+    if (!m) throw new Fehler(400, "Diese Meldung gibt es nicht mehr.");
+    if (vorher === b.status) return {}; // doppelt getippt
+    if (!Object.hasOwn(WECHSEL, wort(b.status)) || !WECHSEL[b.status].includes(vorher)) throw new Fehler(409, "Das geht bei dieser Meldung nicht mehr.");
     m.status = b.status; m.um = Date.now();
     sichern(); verteilen(n.team);
-    if (vorher === "offen" && m.status === "fertig") mitteilen(n.team, "2", { titel: `${NAME[m.sorte]} ist fertig`, text: "Bitte abholen", tag: m.id });
+    if (m.status === "arbeit") mitteilen(n.team, "2", { titel: `${NAME[m.sorte]} wird hergestellt`, text: "Stand 1 ist dran", tag: m.id });
+    if (m.status === "fertig") mitteilen(n.team, "2", { titel: `${NAME[m.sorte]} ist fertig`, text: "Bitte abholen", tag: m.id });
     return {};
   },
   async geraet(req) {

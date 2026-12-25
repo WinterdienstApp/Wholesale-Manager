@@ -41,7 +41,11 @@ test("Standruf: Registrierung, Meldung, Trennung der Teams, Entfernen", async ()
   assert.deepEqual((await stand(chef.c))!.meldungen.map((m) => [m.sorte, m.von, m.status]), [["zucker", "Ali", "offen"]]);
   assert.equal((await stand(fremd.c))!.meldungen.length, 0);
   assert.equal((await post("status", { id, status: "fertig" }, fremd.c)).code, 400);
+  assert.equal((await post("status", { id, status: "arbeit" }, chef.c)).code, 200);
+  assert.equal((await stand(ma.c))!.meldungen[0].status, "arbeit");
+  assert.equal((await post("status", { id, status: "storno" }, ma.c)).code, 409); // wird schon hergestellt
   assert.equal((await post("status", { id, status: "fertig" }, chef.c)).code, 200);
+  assert.equal((await post("status", { id, status: "arbeit" }, chef.c)).code, 409);
   assert.equal((await stand(ma.c))!.meldungen[0].status, "fertig");
 
   assert.ok(!readFileSync(path.join(dir, "daten.json"), "utf8").includes("geheim-"));
