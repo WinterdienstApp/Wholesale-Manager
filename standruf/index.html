@@ -87,6 +87,7 @@ label small{font-weight:500}
 .zeile div{flex:1}.zeile b{display:block;font-size:19px}
 .zeile i{width:18px;height:40px;border-radius:6px;flex:none}
 .zeile button{background:var(--bg)}
+.zeile.arbeit{background:#0a4fc4;color:#fff}
 .zeile.fertig{background:var(--gut);color:#fff}
 #hinweis{margin:0}
 </style>
@@ -105,6 +106,8 @@ label small{font-weight:500}
 .ruf h2{font-size:clamp(36px,11vw,64px)}
 .ruf p{margin:4px 0 0;font-size:19px}
 .ruf button{background:#fff;color:#2a1509;font-size:24px;min-height:68px;width:100%}
+.ruf .knoepfe{display:grid;gap:10px}.ruf .los{background:#0a4fc4;color:#fff}
+.ruf .dran{justify-self:start;margin:0;background:#0a4fc4;color:#fff;font-weight:800;border-radius:10px;padding:6px 14px}
 @keyframes rein{from{transform:translateY(-24px);opacity:0}}
 #leer{flex:1;display:grid;place-content:center;text-align:center;padding:24px;background:var(--soft)}
 #leer h2{font-size:36px}#leer p{margin:10px 0 0}
@@ -174,14 +177,16 @@ const seit=t=>{const m=Math.floor(Math.max(0,Date.now()+versatz-t)/60000);return
 const zeit=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 const karten=new Map();
 function malen(){
-  const offen=alle.filter(m=>m.status==='offen').sort((a,b)=>a.at-b.at);
+  const offen=alle.filter(m=>m.status==='offen'||m.status==='arbeit').sort((a,b)=>a.at-b.at);
   if(rolle==='1'){
     for(const [id,k] of karten)if(!offen.some(m=>m.id===id)){k.remove();karten.delete(id)}
     for(const m of offen){
       let k=karten.get(m.id);
-      if(!k){k=el('section','ruf '+m.sorte);const d=el('div');d.append(el('h2','',NAME[m.sorte]),el('p'));
-        const b=el('button','','Fertig');b.onclick=()=>status(m.id,'fertig',b);k.append(d,b);karten.set(m.id,k);$('l1').append(k)}
-      k.querySelector('p').textContent=m.von+', '+zeit(m.at)+' Uhr, '+seit(m.at);
+      if(!k){k=el('section','ruf '+m.sorte);const d=el('div');d.append(el('h2','',NAME[m.sorte]),el('p','wann'));
+        const kn=el('div','knoepfe'),los=el('button','los','Wird hergestellt'),b=el('button','','Fertig');
+        los.onclick=()=>status(m.id,'arbeit',los);b.onclick=()=>status(m.id,'fertig',b);kn.append(los,b);k.append(d,el('p','dran','Wird hergestellt'),kn);karten.set(m.id,k);$('l1').append(k)}
+      k.querySelector('.dran').hidden=m.status!=='arbeit';k.querySelector('.los').hidden=m.status==='arbeit';
+      k.querySelector('.wann').textContent=m.von+', '+zeit(m.at)+' Uhr, '+seit(m.at);
     }
     $('leer').hidden=offen.length>0;
     if(geladen){$('leerT').textContent='Alles erledigt';$('leerP').textContent='Neue Meldungen erscheinen hier mit Ton.'}
@@ -192,8 +197,8 @@ function malen(){
     const z=[...sende.values(),...offen.filter(m=>!sende.has(m.id)).reverse(),...alle.filter(m=>m.status==='fertig'&&Date.now()+versatz-m.um<300000).sort((a,b)=>b.um-a.um)];
     $('hinweis').textContent='Noch nichts gemeldet.';$('hinweis').hidden=z.length>0;
     $('l2').replaceChildren(...z.map(m=>{
-      const r=el('div','zeile'+(m.status==='fertig'?' fertig':'')),d=el('div');
-      const t={sendet:'Wird gesendet …',fehler:'Nicht angekommen',offen:'Bei Stand 1, '+seit(m.at),fertig:'Fertig, bitte abholen'}[m.status];
+      const r=el('div','zeile'+(m.status==='fertig'||m.status==='arbeit'?' '+m.status:'')),d=el('div');
+      const t={sendet:'Wird gesendet …',fehler:'Nicht angekommen',offen:'Bei Stand 1, '+seit(m.at),arbeit:'Wird gerade hergestellt',fertig:'Fertig, bitte abholen'}[m.status];
       d.append(el('b','',NAME[m.sorte]),el('span','',t));r.append(el('i',m.sorte),d);
       if(m.status==='offen'){const b=el('button','','Stornieren');b.onclick=()=>status(m.id,'storno',b);r.append(b)}
       if(m.status==='fehler'){const b=el('button','','Nochmal');b.onclick=()=>absenden({id:m.id,sorte:m.sorte,at:m.at});r.append(b)}
@@ -204,7 +209,8 @@ function neu(s){
   geladen=true;leute=s.mitglieder;alle=s.meldungen.filter(m=>NAME[m.sorte]);
   const jetzt=new Map(alle.map(m=>[m.id,m.status]));
   if(rolle==='1'&&alle.some(m=>m.status==='offen'&&(!bekannt||!bekannt.has(m.id))))klang([880,1175,1480],3);
-  if(rolle==='2'&&bekannt&&alle.some(m=>m.status==='fertig'&&bekannt.get(m.id)==='offen'))klang([660,990],2);
+  if(rolle==='2'&&bekannt&&alle.some(m=>m.status==='fertig'&&['offen','arbeit'].includes(bekannt.get(m.id))))klang([660,990],2);
+  else if(rolle==='2'&&bekannt&&alle.some(m=>m.status==='arbeit'&&bekannt.get(m.id)==='offen'))klang([660],1);
   for(const id of jetzt.keys())sende.delete(id);bekannt=jetzt;malen();if(!$('team').hidden)teamMalen();
 }
 function start(r){
