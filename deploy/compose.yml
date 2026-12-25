@@ -38,6 +38,9 @@ services:
         condition: service_healthy
       rest:
         condition: service_started
+      # nur damit „up -d app“ Standruf mitstartet; fachlich unabhängig
+      standruf:
+        condition: service_started
     environment:
       POSTGREST_URL: http://rest:3001
       JWT_SECRET: ${JWT_SECRET:?}
@@ -52,6 +55,22 @@ services:
       - files:/data/files
     ports:
       - "127.0.0.1:3000:3000"
+  standruf:
+    # Bestellruf zwischen zwei Ständen – eigenes Programm, eigene Zugänge, kein Zugriff auf den Großhandel
+    image: ${APP_IMAGE:-ghcr.io/winterdienstapp/wholesale-manager:latest}
+    command: ["node", "standruf/server.mjs"]
+    restart: unless-stopped
+    mem_limit: 256m
+    networks: [standruf]
+    environment:
+      PORT: "3100"
+    volumes:
+      - standruf:/data/standruf
+    ports:
+      - "127.0.0.1:3100:3100"
+networks:
+  standruf:
 volumes:
   dbdata:
   files:
+  standruf:
