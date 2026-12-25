@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from "
 import { randomBytes, randomInt, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import path from "node:path";
+import { gueltig, kennung, neueSchluessel, senden } from "./push.mjs";
 
 const hash = promisify(scrypt);
 const DIR = process.env.STANDRUF_DATEN ?? "/data/standruf";
@@ -13,16 +14,26 @@ const HOST = process.env.HOSTNAME_BIND ?? "0.0.0.0";
 const SICHER = process.env.STANDRUF_UNSICHER !== "1"; // nur für lokale Tests abschaltbar
 const COOKIE = SICHER ? "__Host-standruf" : "standruf";
 const TAG = 86_400_000;
-const seite = readFileSync(new URL("./index.html", import.meta.url));
+const KONTAKT = process.env.STANDRUF_ADRESSE ?? "https://standruf.5-75-166-73.sslip.io";
+const datei = (n) => readFileSync(new URL(n, import.meta.url));
+const seite = datei("./index.html");
+const DATEIEN = {
+  "/sw.js": ["text/javascript; charset=utf-8", datei("./sw.js")],
+  "/icon.png": ["image/png", datei("./icon.png")],
+  "/manifest.webmanifest": ["application/manifest+json", JSON.stringify({ id: "/", name: "Standruf", short_name: "Standruf", lang: "de", start_url: "/", scope: "/", display: "standalone", background_color: "#ffc21f", theme_color: "#ffc21f", icons: [{ src: "/icon.png", sizes: "512x512", type: "image/png" }] })],
+};
 
 mkdirSync(DIR, { recursive: true });
 const DATEI = path.join(DIR, "daten.json");
 // Eine beschädigte Datei soll den Start abbrechen und nicht still überschrieben werden
 const d = existsSync(DATEI) ? JSON.parse(readFileSync(DATEI, "utf8")) : { nutzer: {}, teams: {}, sitzungen: {} };
+d.push ??= {}; // Geräte für Mitteilungen: Kennung -> {nutzer, rolle, sub}
 function sichern() {
   writeFileSync(DATEI + ".neu", JSON.stringify(d), { mode: 0o600 });
   renameSync(DATEI + ".neu", DATEI);
 }
+
+if (!d.vapid) { d.vapid = neueSchluessel(); sichern(); }
 
 class Fehler extends Error { constructor(code, text) { super(text); this.code = code; } }
 const sha = (t) => createHash("sha256").update(t).digest("hex");
@@ -48,6 +59,27 @@ function verteilen(team) {
   const text = `data: ${JSON.stringify(stand(team))}\n\n`;
   for (const s of stroeme.get(team) ?? []) s.res.write(text);
 }
+/* Mitteilungen für gesperrte Handys */
+const NAME = { zucker: "Zuckersirup", schoko: "Schokolade" };
+async function anGeraet(id, inhalt) {
+  const g = d.push[id];
+  if (g && !(await senden(g.sub, inhalt, d.vapid, KONTAKT)) && d.push[id] === g) { delete d.push[id]; sichern(); }
+}
+function mitteilen(team, rolle, inhalt) {
+  for (const [id, g] of Object.entries(d.push)) if (g.rolle === rolle && d.nutzer[g.nutzer]?.team === team) void anGeraet(id, inhalt);
+}
+const neueMeldung = (m, mal) => ({ titel: `${NAME[m.sorte]} wird gebraucht`, text: mal ? `Noch offen, gemeldet von ${m.von}` : `Gemeldet von ${m.von}`, tag: m.id });
+// Solange eine Meldung offen ist: jede Minute erinnern, höchstens 5-mal
+const ERINNERN = Number(process.env.STANDRUF_ERINNERN_MS ?? 60_000);
+setInterval(() => {
+  let neu = false;
+  for (const [id, t] of Object.entries(d.teams)) for (const m of t.meldungen) {
+    const mal = m.erinnert ?? 0;
+    if (m.status === "offen" && mal < 5 && Date.now() - m.at >= (mal + 1) * ERINNERN) { m.erinnert = mal + 1; neu = true; mitteilen(id, "1", neueMeldung(m, mal + 1)); }
+  }
+  if (neu) sichern();
+}, Math.min(5000, ERINNERN)).unref();
+
 function aufraeumen() {
   const jetzt = Date.now();
   for (const [k, z] of zaehler) if (z.bis < jetzt) zaehler.delete(k);
@@ -121,8 +153,12 @@ const wege = {
     return profil(n);
   },
   async abmelden(req, res) {
-    await lesen(req);
-    const t = cookie(req); if (t) { delete d.sitzungen[sha(t)]; sichern(); }
+    const b = await lesen(req), t = cookie(req), s = t && d.sitzungen[sha(t)];
+    if (s) {
+      const id = kennung(wort(b.endpoint));
+      if (d.push[id]?.nutzer === s.nutzer) delete d.push[id];
+      delete d.sitzungen[sha(t)]; sichern();
+    }
     res.setHeader("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${SICHER ? "; Secure" : ""}`);
     return {};
   },
@@ -131,15 +167,34 @@ const wege = {
     if (!/^[a-z0-9-]{8,40}$/.test(id) || !["zucker", "schoko"].includes(b.sorte)) throw new Fehler(400, "Ungültige Meldung.");
     if (t.meldungen.some((m) => m.id === id)) return {}; // erneut gesendet: kein Doppel
     if (t.meldungen.length >= 300) throw new Fehler(429, "Zu viele Meldungen.");
-    t.meldungen.push({ id, sorte: b.sorte, von: n.name, at: Date.now(), status: "offen" });
-    sichern(); verteilen(n.team);
+    const m = { id, sorte: b.sorte, von: n.name, at: Date.now(), status: "offen" };
+    t.meldungen.push(m);
+    sichern(); verteilen(n.team); mitteilen(n.team, "1", neueMeldung(m, 0));
     return {};
   },
   async status(req) {
     const n = wer(req), b = await lesen(req), m = d.teams[n.team].meldungen.find((x) => x.id === b.id);
     if (!m || !["offen", "fertig", "storno"].includes(b.status)) throw new Fehler(400, "Diese Meldung gibt es nicht mehr.");
+    const vorher = m.status;
     m.status = b.status; m.um = Date.now();
     sichern(); verteilen(n.team);
+    if (vorher === "offen" && m.status === "fertig") mitteilen(n.team, "2", { titel: `${NAME[m.sorte]} ist fertig`, text: "Bitte abholen", tag: m.id });
+    return {};
+  },
+  async geraet(req) {
+    const n = wer(req), b = await lesen(req);
+    if (!gueltig(b.sub) || !["", "1", "2"].includes(b.rolle)) throw new Fehler(400, "Dieses Gerät kann keine Mitteilungen empfangen.");
+    const id = kennung(b.sub.endpoint), nutzer = schluessel(n.name);
+    if (!d.push[id] && Object.values(d.push).filter((g) => g.nutzer === nutzer).length >= 10) throw new Fehler(400, "Zu viele Geräte.");
+    d.push[id] = { nutzer, rolle: b.rolle, sub: { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } } };
+    sichern();
+    return {};
+  },
+  async probe(req) {
+    const n = wer(req), b = await lesen(req), id = kennung(wort(b.endpoint)), nutzer = schluessel(n.name);
+    if (d.push[id]?.nutzer !== nutzer) throw new Fehler(400, "Mitteilungen sind auf diesem Gerät nicht eingeschaltet.");
+    begrenzen("probe:" + nutzer, 10, 600_000);
+    setTimeout(() => { if (d.push[id]?.nutzer === nutzer) void anGeraet(id, { titel: "Test geklappt", text: "So kommen Meldungen auch bei gesperrtem Handy an.", tag: "probe" }); }, 10_000).unref();
     return {};
   },
   async entfernen(req) {
@@ -148,6 +203,7 @@ const wege = {
     if (!x || x.team !== n.team || x === n) throw new Fehler(400, "Diesen Zugang gibt es nicht.");
     delete d.nutzer[k];
     for (const [s, v] of Object.entries(d.sitzungen)) if (v.nutzer === k) delete d.sitzungen[s];
+    for (const [id, g] of Object.entries(d.push)) if (g.nutzer === k) delete d.push[id];
     for (const s of [...(stroeme.get(n.team) ?? [])]) if (s.nutzer === k) { stroeme.get(n.team).delete(s); s.res.end(); }
     t.code = neuerCode(); // der alte Code soll nicht weiter gelten
     sichern(); verteilen(n.team);
@@ -175,9 +231,11 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && p === "/") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache",
-        "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+        "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
       return res.end(seite);
     }
+    if (req.method === "GET" && Object.hasOwn(DATEIEN, p)) { res.writeHead(200, { "Content-Type": DATEIEN[p][0], "Cache-Control": "no-cache" }); return res.end(DATEIEN[p][1]); }
+    if (req.method === "GET" && p === "/api/pushkey") { wer(req); return json(200, { key: d.vapid.oeffentlich }); }
     if (req.method === "GET" && p === "/gesund") return json(200, { ok: true });
     if (req.method === "GET" && p === "/api/ich") return json(200, profil(wer(req)));
     if (req.method === "GET" && p === "/api/ereignisse") return ereignisse(req, res);

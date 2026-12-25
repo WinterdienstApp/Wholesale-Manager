@@ -59,3 +59,18 @@ test("Standruf: Registrierung, Meldung, Trennung der Teams, Entfernen", async ()
   for (let i = 0; i < 10; i++) await post("anmelden", { name: "Chef", passwort: "falsch-falsch" });
   assert.equal((await post("anmelden", { name: "Chef", passwort: "geheim-123" })).code, 429);
 });
+
+test("Standruf: Push-Verschlüsselung entspricht dem Beispiel aus RFC 8291", async () => {
+  const pfad = "../standruf/push.mjs", { verschluesseln, gueltig, neueSchluessel, ausweis } = await import(pfad);
+  const b = (s: string) => Buffer.from(s, "base64url");
+  const p256dh = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth = "BTBZMqHH6r4Tts7J_aSIgg";
+  const aus = verschluesseln("When I grow up, I want to be a watermelon", p256dh, auth, { salz: b("DGv6ra1nlYgDCS1FRnbzlw"), privat: b("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw") });
+  assert.equal(aus.toString("base64url"), "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN");
+  const sub = (endpoint: string) => ({ endpoint, keys: { p256dh, auth } });
+  assert.ok(gueltig(sub("https://web.push.apple.com/abc")));
+  for (const e of ["https://127.0.0.1/", "http://web.push.apple.com/", "https://web.push.apple.com.example.org/"]) assert.ok(!gueltig(sub(e)));
+  const s = neueSchluessel(), [, t, k] = /^vapid t=(.+), k=(.+)$/.exec(ausweis("https://web.push.apple.com/abc", s, "https://example.org"))!;
+  const key = await crypto.subtle.importKey("raw", b(k!), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]), [h, c, sig] = t!.split(".");
+  assert.ok(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, b(sig!), Buffer.from(h + "." + c)));
+  assert.equal(JSON.parse(b(c!).toString()).aud, "https://web.push.apple.com");
+});

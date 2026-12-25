@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <title>Standruf</title>
 <meta name="robots" content="noindex">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<meta name="apple-mobile-web-app-title" content="Standruf">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1a100b);--ink:light-dark(#2a1509,#fff3e4);--soft:light-dark(#f4ebe2,#2d1d14);--sirup:#ffc21f;--schoko:#5b2c14;--gut:#00804a}
@@ -30,6 +34,11 @@ main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 #netz{padding:8px 16px;font-weight:700;background:#c4161c;color:#fff}
 </style>
 <div id="netz" role="status" hidden></div>
+<style>
+#push{padding:12px 16px;background:#0a4fc4;color:#fff;display:grid;gap:10px}
+#push p{margin:0}#push button{background:#fff;color:#0a2f75}
+</style>
+<div id="push" hidden><p id="pushT" role="status"></p><button id="pushB"></button></div>
 <style>
 #tuer{background:var(--sirup);color:#2a1509;padding:28px 20px;gap:18px;justify-content:center}
 #tuer h1{font-size:44px}#tuer p{margin:0;max-width:34em}
@@ -199,15 +208,48 @@ function neu(s){
   for(const id of jetzt.keys())sende.delete(id);bekannt=jetzt;malen();if(!$('team').hidden)teamMalen();
 }
 function start(r){
-  rolle=r;wecken();wach();$('wahl').hidden=true;$('s'+r).hidden=false;scrollTo(0,0);malen();
+  rolle=r;merke(r);geraet();pushMalen();wecken();wach();zeige('s'+r);malen();
   if(r==='1'){if(alle.some(m=>m.status==='offen'))klang([880,1175,1480],2);else klang([880],1)}
 }
 $('w1').onclick=()=>start('1');$('w2').onclick=()=>start('2');
 $('bz').onclick=()=>melden('zucker');$('bs').onclick=()=>melden('schoko');
-for(const b of document.querySelectorAll('.zurueck'))b.onclick=()=>{rolle='';$('s1').hidden=$('s2').hidden=true;$('wahl').hidden=false};
+for(const b of document.querySelectorAll('.zurueck'))b.onclick=()=>{rolle='';merke('');pushMalen();$('s1').hidden=$('s2').hidden=true;$('wahl').hidden=false};
 $('ton').onclick=()=>{tonAn=!tonAn;$('ton').textContent=tonAn?'Ton an':'Ton aus';klang([880],1)};
 setInterval(()=>{if(rolle)malen()},20000);
 setInterval(()=>{if(rolle==='1'&&alle.some(m=>m.status==='offen'))klang([880,1175,1480],1)},20000);
+
+/* Gewählten Stand auf diesem Gerät merken */
+function merke(r){try{localStorage.stand=r}catch{}}
+function gemerkt(){try{return localStorage.stand}catch{return ''}}
+
+/* Mitteilungen bei gesperrtem Handy */
+let abo=null,pushText='',pushFertig=false;
+const kannPush='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const alsApp=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const anbei=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('zeit')),ms))]);
+function pushMalen(){
+  const p=$('push'),b=$('pushB');p.hidden=!ich||!pushFertig||(!!abo&&!!rolle);b.hidden=false;if(p.hidden)return;
+  if(abo){$('pushT').textContent=pushText||'Meldungen bei gesperrtem Handy sind an.';b.textContent='Testen';return}
+  if(iphone&&!alsApp){$('pushT').textContent='Für Meldungen bei gesperrtem iPhone: unten auf Teilen tippen, „Zum Home-Bildschirm“ wählen und Standruf dann von dort öffnen.';b.hidden=true;return}
+  if(!kannPush){$('pushT').textContent=iphone?'Für Meldungen bei gesperrtem iPhone ist mindestens iOS 16.4 nötig.':'Dieser Browser kann keine Meldungen bei gesperrtem Handy.';b.hidden=true;return}
+  if(Notification.permission==='denied'){$('pushT').textContent='Mitteilungen sind gesperrt. Erlaube sie in den Einstellungen des Handys unter Mitteilungen, Standruf.';b.hidden=true;return}
+  $('pushT').textContent=pushText||'Meldungen kommen auch bei gesperrtem Handy, wenn du sie einschaltest.';b.textContent='Mitteilungen einschalten';
+}
+async function abonnieren(){
+  const {key}=await api('pushkey'),reg=await anbei(navigator.serviceWorker.ready,10000);
+  const k=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const s=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});
+  await api('geraet',{sub:s.toJSON(),rolle});abo=s;
+}
+async function geraet(){if(abo)try{await api('geraet',{sub:abo.toJSON(),rolle})}catch{setTimeout(geraet,10000)}}
+async function pushStart(){pushText='';if(kannPush&&Notification.permission==='granted')try{await abonnieren()}catch{}pushFertig=true;pushMalen()}
+$('pushB').onclick=async()=>{const b=$('pushB');b.disabled=true;
+  try{if(abo){await api('probe',{endpoint:abo.endpoint});pushText='Sperr jetzt dein Handy. In 10 Sekunden kommt eine Testmeldung.'}
+    else if(await Notification.requestPermission()==='granted'){pushText='';await abonnieren()}}
+  catch(x){pushText=x.code?x.message:'Das hat nicht geklappt. Bitte noch einmal tippen.'}
+  b.disabled=false;pushMalen()};
+if(kannPush)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 /* Registrieren und Anmelden */
 let neuKonto=true;
@@ -215,8 +257,8 @@ function zeige(id){for(const m of document.querySelectorAll('main'))m.hidden=m.i
 function modus(n){neuKonto=n;$('fehler').hidden=true;$('tcL').hidden=$('pwH').hidden=!n;$('pw').autocomplete=n?'new-password':'current-password';
   $('ab').textContent=n?'Registrieren':'Anmelden';$('um').textContent=n?'Ich habe schon einen Zugang':'Neu hier? Registrieren';
   $('tuerP').textContent=n?'Leg dir einen Zugang an. Du brauchst nur einen Namen und ein Passwort.':'Melde dich mit deinem Namen und Passwort an.'}
-function zurTuer(){ich=null;rolle='';alle=[];bekannt=null;geladen=false;sende.clear();quelle?.close();quelle=null;netz('');modus(false);zeige('tuer')}
-function drin(p){ich=p;$('werbin').textContent='Angemeldet als '+p.name;$('pw').value='';verbinden();zeige('wahl')}
+function zurTuer(){ich=null;rolle='';alle=[];bekannt=null;geladen=false;sende.clear();quelle?.close();quelle=null;netz('');merke('');abo=null;pushMalen();modus(false);zeige('tuer')}
+function drin(p){ich=p;$('werbin').textContent='Angemeldet als '+p.name;$('pw').value='';verbinden();const g=gemerkt();if(g==='1'||g==='2')start(g);else zeige('wahl');pushStart()}
 $('um').onclick=()=>modus(!neuKonto);
 $('f').onsubmit=async e=>{e.preventDefault();$('ab').disabled=true;$('fehler').hidden=true;
   const d={name:$('name').value,passwort:$('pw').value};if(neuKonto)d.code=$('tc').value;
@@ -233,7 +275,7 @@ function teamAuf(){$('teamP').textContent='';teamMalen();zeige('team')}
 $('teamAuf').onclick=teamAuf;$('teamZu').onclick=()=>zeige('wahl');
 $('teilen').onclick=async()=>{const u=location.origin+'/#'+ich.code,t='Hier kannst du dich für unseren Stand registrieren: '+u;
   try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);$('teamP').textContent='Einladung kopiert.'}}catch(x){if(x.name!=='AbortError')$('teamP').textContent=u}};
-$('raus').onclick=async()=>{try{await api('abmelden',{});zurTuer()}catch{$('teamP').textContent='Abmelden hat nicht geklappt.'}};
+$('raus').onclick=async()=>{try{await api('abmelden',{endpoint:abo?.endpoint});abo?.unsubscribe().catch(()=>{});zurTuer()}catch{$('teamP').textContent='Abmelden hat nicht geklappt.'}};
 
 const einladung=location.hash.slice(1).toUpperCase();
 async function beginn(){
