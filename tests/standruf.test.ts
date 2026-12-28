@@ -84,3 +84,22 @@ test("Standruf: Push-Verschlüsselung entspricht dem Beispiel aus RFC 8291", asy
   assert.ok(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, b(sig!), Buffer.from(h + "." + c)));
   assert.equal(JSON.parse(b(c!).toString()).aud, "https://web.push.apple.com");
 });
+
+test("Standruf: Material, Freitext und Verlauf", async () => {
+  const a = await post("registrieren", { name: "Material", passwort: "geheim-123" }), b = await post("registrieren", { name: "Andere", passwort: "geheim-123" });
+  const lies = async (c: string, von: number, bis: number) => { const r = await fetch(`${URL_}/api/verlauf?von=${von}&bis=${bis}`, { headers: { cookie: c } }); return { code: r.status, z: ((await r.json()) as any).zeilen }; };
+  assert.equal((await post("meldung", { id: "mat-00001", sorte: "servietten" }, a.c)).code, 200);
+  assert.equal((await post("meldung", { id: "mat-00002", sorte: "text", text: "  Bitte\nWechselgeld <b> " }, a.c)).code, 200);
+  assert.equal((await post("meldung", { id: "mat-00003", sorte: "teller" }, a.c)).code, 200);
+  for (const x of [{ sorte: "text", text: "  " }, { sorte: "text", text: "x".repeat(201) }, { sorte: "toString" }]) assert.equal((await post("meldung", { id: "mat-00004", ...x }, a.c)).code, 400);
+  await post("status", { id: "mat-00001", status: "fertig" }, a.c); await post("status", { id: "mat-00003", status: "storno" }, a.c);
+  const jetzt = Date.now(), r = await lies(a.c, jetzt - 60000, jetzt + 60000);
+  assert.deepEqual(r.z.map((x: any) => [x.sorte, x.text, x.status]), [["servietten", undefined, "fertig"], ["text", "Bitte Wechselgeld <b>", "offen"]]);
+  assert.equal((await lies(b.c, jetzt - 60000, jetzt + 60000)).z.length, 0);
+  assert.equal((await lies(a.c, jetzt - 4e9, jetzt)).code, 400);
+  assert.equal((await lies("", jetzt - 60000, jetzt)).code, 401);
+  const { satz, NAMEN } = await import("../standruf/texte.mjs" as string);
+  for (const l of ["fr", "tr"]) assert.deepEqual(Object.keys(NAMEN[l]), Object.keys(NAMEN.de));
+  assert.equal(satz("tr", "fertig", { sorte: "zucker" }), "Hazır: Şerbet");
+  assert.equal(satz("toString", "ruf", { sorte: "text", text: "Eis" }), "Stand 2: Eis");
+});

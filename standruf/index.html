@@ -19,6 +19,8 @@ button{font:inherit;font-weight:800;border:0;border-radius:14px;min-height:48px;
 button:focus-visible{outline:4px solid #0a6cff;outline-offset:2px}
 button:active{filter:brightness(.88)}
 h1,h2{margin:0;line-height:1.1;font-weight:800}
+.sprache{display:flex;gap:8px;flex-wrap:wrap}.sprache button{padding:8px 14px;background:#fff;color:#2a1509;border:2px solid #2a1509}.sprache [aria-pressed=true]{background:#2a1509;color:#fff}
+.mat{background:#12608c;color:#fff}
 .zucker{background:var(--sirup);color:#2a1509}.schoko{background:var(--schoko);color:#fff}
 main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -44,8 +46,8 @@ main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 #tuer h1{font-size:44px}#tuer p{margin:0;max-width:34em}
 #tuer form{display:grid;gap:14px;max-width:420px;width:100%}
 label{display:grid;gap:5px;font-weight:700}
-input{font:inherit;font-size:18px;min-height:52px;border:2px solid #2a1509;border-radius:12px;padding:8px 14px;background:#fff;color:#2a1509;width:100%}
-input:focus-visible{outline:4px solid #0a6cff;outline-offset:1px}
+input,textarea{font:inherit;font-size:18px;min-height:52px;border:2px solid #2a1509;border-radius:12px;padding:8px 14px;background:#fff;color:#2a1509;width:100%}
+input:focus-visible,textarea:focus-visible{outline:4px solid #0a6cff;outline-offset:1px}
 label small{font-weight:500}
 #ab{background:var(--schoko);color:#fff;font-size:20px;min-height:58px}
 #um{background:none;text-decoration:underline;justify-self:start;padding-inline:0}
@@ -54,6 +56,7 @@ label small{font-weight:500}
 #code{font-size:40px;font-weight:800;letter-spacing:.08em;background:var(--sirup);color:#2a1509;border-radius:14px;padding:14px;text-align:center;user-select:all}
 </style>
 <main id="tuer" hidden>
+  <div class="sprache" role="group" aria-label="Sprache"><button data-l="de" lang="de">Deutsch</button><button data-l="fr" lang="fr">Français</button><button data-l="tr" lang="tr">Türkçe</button></div>
   <h1>Standruf</h1>
   <p id="tuerP"></p>
   <form id="f">
@@ -71,6 +74,7 @@ label small{font-weight:500}
   <div id="code" style="margin:12px 0"></div><button id="teilen">Einladung verschicken</button></div>
   <div class="liste" id="leute" style="padding:0"></div>
   <p id="teamP" role="status"></p>
+  <h2>Sprache auf diesem Handy</h2><div class="sprache" role="group" aria-label="Sprache"><button data-l="de" lang="de">Deutsch</button><button data-l="fr" lang="fr">Français</button><button data-l="tr" lang="tr">Türkçe</button></div>
   <h2>Übertragung</h2><p>So lange haben die letzten Meldungen gebraucht:</p><div class="liste" id="proto" style="padding:0"></div>
   <button id="teamZu">Zurück</button><button id="raus">Abmelden</button>
 </main>
@@ -78,7 +82,7 @@ label small{font-weight:500}
   <h1>Welcher Stand bist du?</h1>
   <button class="gross zucker" id="w2">Stand 2<small>Ich brauche Ware und melde sie</small></button>
   <button class="gross schoko" id="w1">Stand 1<small>Ich bekomme die Meldung und mache fertig</small></button>
-  <div class="kopf"><span id="werbin" style="margin-right:auto"></span><button id="teamAuf">Team und Konto</button></div>
+  <div class="kopf"><span id="werbin" style="margin-right:auto"></span><button id="auswAuf">Auswertung</button><button id="teamAuf">Team und Konto</button></div>
 </main>
 
 <style>
@@ -91,12 +95,27 @@ label small{font-weight:500}
 .zeile.arbeit{background:#0a4fc4;color:#fff}
 .zeile.fertig{background:var(--gut);color:#fff}
 #hinweis{margin:0}
+.reiter{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 12px}.reiter [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.waren{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px}
+.waren button{min-height:104px;font-size:20px;line-height:1.15;overflow-wrap:break-word;hyphens:auto}.waren button:last-child{grid-column:1/-1;min-height:80px}
+.milch{background:#8a4b26;color:#fff}.weiss{background:#fff6df;color:#2a1509;border:3px solid #d9b98a}
+#tf{display:grid;gap:10px;padding:16px}#tf textarea{resize:vertical}#txtB{background:#12608c;color:#fff;font-size:20px;min-height:56px}
+.zeile b,.ruf h2{overflow-wrap:anywhere}
 </style>
 <main id="s2" hidden>
   <div class="kopf"><h1>Stand 2</h1><button class="zurueck">Wechseln</button></div>
-  <div class="paar">
-    <button class="gross zucker" id="bz">Zuckersirup<small>Antippen und Stand 1 bekommt die Meldung</small></button>
-    <button class="gross schoko" id="bs">Schokolade<small>Antippen und Stand 1 bekommt die Meldung</small></button>
+  <div class="reiter" role="group" aria-label="Menü"><button id="r1" aria-pressed="true">Sirup und Schoko</button><button id="r2" aria-pressed="false">Material</button></div>
+  <div class="paar" id="m1">
+    <button class="gross zucker" data-s="zucker">Zuckersirup<small>Antippen und Stand 1 bekommt die Meldung</small></button>
+    <button class="gross schoko" data-s="schoko">Schokolade<small>Antippen und Stand 1 bekommt die Meldung</small></button>
+  </div>
+  <div id="m2" hidden>
+    <div class="waren">
+      <button class="mat" data-s="zahnstocher">Zahnstocher</button><button class="mat" data-s="servietten">Servietten</button>
+      <button class="mat" data-s="teller">Teller</button><button class="milch" data-s="vollmilch">Kuvertüre Vollmilch</button>
+      <button class="weiss" data-s="weiss">Kuvertüre Weiß</button>
+    </div>
+    <form id="tf"><label for="txt">Etwas anderes<textarea id="txt" rows="2" maxlength="200"></textarea></label><button id="txtB">Senden</button></form>
   </div>
   <div class="liste"><p id="hinweis" role="status">Noch nichts gemeldet.</p><div id="l2" class="liste" style="padding:0"></div></div>
 </main>
@@ -120,9 +139,169 @@ label small{font-weight:500}
   <div class="liste" id="letzte" hidden><div class="zeile"><div><b id="letzteT"></b>zuletzt fertig gemeldet</div><button id="holen">Zurückholen</button></div></div>
 </main>
 
+<style>
+#ausw{padding:16px;gap:16px;--c-zucker:light-dark(#e0a100,#c98f00);--c-schoko:light-dark(#8f4a24,#a8522a);--c-mat:#1787c4}
+#ausw .kopf{padding:0}#ausw p{margin:0}
+.wahltag{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}.wahltag button{padding:0;font-size:24px}
+.zeitraum{display:grid;grid-template-columns:1fr 1fr;gap:8px}.zeitraum [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.zahlen{display:grid;grid-template-columns:1fr 1fr;gap:16px}.zahlen b{display:block;font-size:40px;line-height:1.1}
+.legende{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px}.legende span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--f)}
+#bild{display:flex;align-items:stretch;height:240px;border-bottom:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
+#bild button{flex:1;padding:0 1px;min-height:0;border-radius:6px 6px 0 0;background:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:14px;font-weight:700}
+#bild button[aria-pressed=true]{background:var(--soft)}
+#bild i{display:block;width:100%;max-width:24px;margin-top:2px;background:var(--f)}#bild i:first-of-type{border-radius:4px 4px 0 0}
+#achse{display:flex;font-size:13px;margin-top:-12px}#achse span{flex:1;text-align:center;overflow:visible;white-space:nowrap}
+#ausw table{border-collapse:collapse;width:100%}#ausw td{padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 18%,transparent);vertical-align:top;overflow-wrap:anywhere}
+#ausw td:last-child{text-align:right;padding-left:10px;font-variant-numeric:tabular-nums}#ausw td.uhr{white-space:nowrap;width:1%;padding-right:14px;font-weight:800;font-variant-numeric:tabular-nums}
+</style>
+<main id="ausw" hidden>
+  <div class="kopf"><h1>Auswertung</h1><button id="auswZu">Zurück</button></div>
+  <div class="zeitraum" role="group" aria-label="Zeitraum"><button id="zTag" aria-pressed="true">Tag</button><button id="zWoche" aria-pressed="false">7 Tage</button></div>
+  <div class="wahltag"><button id="vor" aria-label="Früher">‹</button><input type="date" id="tag" aria-label="Datum"><button id="nach" aria-label="Später">›</button></div>
+  <p id="auswP" role="status"></p>
+  <div id="auswInhalt" style="display:grid;gap:18px">
+    <div class="zahlen"><div><b id="zAnz"></b><span>Meldungen</span></div><div><b id="zDau"></b><span>im Schnitt bis Fertig</span></div></div>
+    <div class="legende" id="leg"></div>
+    <div id="bild"></div><div id="achse"></div>
+    <p id="wahlB" role="status"></p>
+    <h2>Summe</h2><table id="summe"></table>
+    <h2>Mit Uhrzeit</h2><table id="uhrzeiten"></table>
+  </div>
+</main>
+
 <script>
 {
-const $=i=>document.getElementById(i), NAME={zucker:'Zuckersirup',schoko:'Schokolade'};
+const W={"Sprache": ["Langue", "Dil"],
+"Mindestens 8 Zeichen": ["Au moins 8 caractères", "En az 8 karakter"],
+"Name": ["Nom", "Ad"],
+"Passwort": ["Mot de passe", "Şifre"],
+"Team-Code": ["Code d’équipe", "Ekip kodu"],
+"Hast du einen Code bekommen? Sonst leer lassen, dann entsteht ein neues Team.": ["Tu as reçu un code ? Sinon laisse vide, une nouvelle équipe sera créée.", "Kod aldın mı? Almadıysan boş bırak, yeni bir ekip oluşturulur."],
+"Team": ["Équipe", "Ekip"],
+"Mit diesem Code meldet sich dein zweiter Stand selbst an, mit eigenem Namen und Passwort:": ["Avec ce code, ton deuxième stand s’inscrit lui-même, avec son propre nom et mot de passe :", "İkinci stant bu kodla kendi adı ve şifresiyle kayıt olur:"],
+"Einladung verschicken": ["Envoyer l’invitation", "Davet gönder"],
+"Sprache auf diesem Handy": ["Langue de ce téléphone", "Bu telefonun dili"],
+"Übertragung": ["Transmission", "İletim"],
+"So lange haben die letzten Meldungen gebraucht:": ["Durée de transmission des derniers messages :", "Son bildirimlerin ulaşma süresi:"],
+"Zurück": ["Retour", "Geri"],
+"Abmelden": ["Se déconnecter", "Çıkış yap"],
+"Welcher Stand bist du?": ["Quel stand es-tu ?", "Hangi stanttasın?"],
+"Stand 1": ["Stand 1", "Stant 1"],
+"Stand 2": ["Stand 2", "Stant 2"],
+"Ich brauche Ware und melde sie": ["J’ai besoin de marchandise", "Malzeme lazım, bildiriyorum"],
+"Ich bekomme die Meldung und mache fertig": ["Je reçois la demande et je prépare", "Bildirimi alıp hazırlıyorum"],
+"Auswertung": ["Bilan", "Rapor"],
+"Team und Konto": ["Équipe et compte", "Ekip ve hesap"],
+"Wechseln": ["Changer", "Değiştir"],
+"Menü": ["Menu", "Menü"],
+"Sirup und Schoko": ["Sirop et chocolat", "Şerbet ve çikolata"],
+"Material": ["Matériel", "Malzeme"],
+"Zuckersirup": ["Sirop de sucre", "Şerbet"],
+"Schokolade": ["Chocolat", "Çikolata"],
+"Zahnstocher": ["Cure-dents", "Kürdan"],
+"Servietten": ["Serviettes", "Peçete"],
+"Teller": ["Assiettes", "Tabak"],
+"Kuvertüre Vollmilch": ["Couverture au lait", "Sütlü kuvertür"],
+"Kuvertüre Weiß": ["Couverture blanche", "Beyaz kuvertür"],
+"Antippen und Stand 1 bekommt die Meldung": ["Touche pour prévenir le stand 1", "Dokun, stant 1’e bildirim gitsin"],
+"Etwas anderes": ["Autre chose", "Başka bir şey"],
+"Senden": ["Envoyer", "Gönder"],
+"Noch nichts gemeldet.": ["Aucune demande pour l’instant.", "Henüz bildirim yok."],
+"Ton an": ["Son activé", "Ses açık"],
+"Ton aus": ["Son coupé", "Ses kapalı"],
+"Lädt …": ["Chargement …", "Yükleniyor …"],
+"zuletzt fertig gemeldet": ["dernier terminé", "en son hazırlanan"],
+"Zurückholen": ["Rétablir", "Geri al"],
+"Zeitraum": ["Période", "Dönem"],
+"Tag": ["Jour", "Gün"],
+"7 Tage": ["7 jours", "7 gün"],
+"Früher": ["Avant", "Önceki"],
+"Später": ["Après", "Sonraki"],
+"Datum": ["Date", "Tarih"],
+"Meldungen": ["demandes", "bildirim"],
+"im Schnitt bis Fertig": ["en moyenne jusqu’à « prêt »", "ortalama hazırlama süresi"],
+"Summe": ["Total", "Toplam"],
+"Mit Uhrzeit": ["Avec l’heure", "Saatleriyle"],
+"Das hat nicht geklappt.": ["Cela n’a pas marché.", "Olmadı."],
+"Keine Verbindung. Meldungen kommen gerade nicht an.": ["Pas de connexion. Les messages n’arrivent pas.", "Bağlantı yok. Bildirimler şu anda gelmiyor."],
+"Kein Internet. Meldungen kommen gerade nicht an.": ["Pas d’internet. Les messages n’arrivent pas.", "İnternet yok. Bildirimler şu anda gelmiyor."],
+"Schlechtes Netz. Wird noch einmal gesendet …": ["Réseau faible. Nouvel envoi …", "Bağlantı zayıf. Tekrar gönderiliyor …"],
+"Das hat nicht geklappt. Bitte noch einmal tippen.": ["Cela n’a pas marché. Touche encore une fois.", "Olmadı. Lütfen tekrar dokun."],
+"gerade eben": ["à l’instant", "az önce"],
+"seit {n} Min.": ["depuis {n} min", "{n} dakikadır"],
+"{z} Uhr": ["{z}", "saat {z}"],
+"Wird hergestellt": ["En préparation", "Hazırlanıyor"],
+"Wird vorbereitet": ["En préparation", "Hazırlanıyor"],
+"Fertig": ["Prêt", "Hazır"],
+"Alles erledigt": ["Tout est fait", "Hepsi tamam"],
+"Neue Meldungen erscheinen hier mit Ton.": ["Les nouvelles demandes s’affichent ici avec un son.", "Yeni bildirimler burada sesli olarak görünür."],
+"Wird gesendet …": ["Envoi …", "Gönderiliyor …"],
+"Schlechtes Netz, wird weiter gesendet. Handy bitte offen lassen.": ["Réseau faible, envoi en cours. Garde le téléphone ouvert.", "Bağlantı zayıf, göndermeye devam ediliyor. Telefonu açık tut."],
+"Nicht angekommen": ["Pas arrivé", "Ulaşmadı"],
+"Auf dem Handy von Stand 1": ["Reçu sur le téléphone du stand 1", "Stant 1’in telefonuna ulaştı"],
+"Gesendet, noch nicht auf dem Handy von Stand 1": ["Envoyé, pas encore reçu par le stand 1", "Gönderildi, stant 1’in telefonuna henüz ulaşmadı"],
+"Wird gerade hergestellt": ["En cours de préparation", "Şu anda hazırlanıyor"],
+"Wird gerade vorbereitet": ["En cours de préparation", "Şu anda hazırlanıyor"],
+"Fertig, bitte abholen": ["Prêt, à venir chercher", "Hazır, lütfen teslim al"],
+"Stornieren": ["Annuler", "İptal et"],
+"Nochmal": ["Réessayer", "Tekrar dene"],
+"Meldungen bei gesperrtem Handy sind an.": ["Messages activés, même téléphone verrouillé.", "Telefon kilitliyken bildirimler açık."],
+"Testen": ["Tester", "Dene"],
+"Für Meldungen bei gesperrtem iPhone: unten auf Teilen tippen, „Zum Home-Bildschirm“ wählen und Standruf dann von dort öffnen.": ["Pour recevoir les messages iPhone verrouillé : touche Partager, choisis « Sur l’écran d’accueil », puis ouvre Standruf depuis là.", "iPhone kilitliyken bildirim almak için: Paylaş’a dokun, “Ana Ekrana Ekle”yi seç ve Standruf’u oradan aç."],
+"Für Meldungen bei gesperrtem iPhone ist mindestens iOS 16.4 nötig.": ["Il faut au moins iOS 16.4 pour les messages iPhone verrouillé.", "iPhone kilitliyken bildirim için en az iOS 16.4 gerekir."],
+"Dieser Browser kann keine Meldungen bei gesperrtem Handy.": ["Ce navigateur ne permet pas les messages téléphone verrouillé.", "Bu tarayıcı telefon kilitliyken bildirim gönderemez."],
+"Mitteilungen sind gesperrt. Erlaube sie in den Einstellungen des Handys unter Mitteilungen, Standruf.": ["Les notifications sont bloquées. Autorise-les dans les réglages du téléphone, Notifications, Standruf.", "Bildirimler engelli. Telefon ayarlarında Bildirimler, Standruf bölümünden izin ver."],
+"Meldungen kommen auch bei gesperrtem Handy, wenn du sie einschaltest.": ["Active les notifications pour recevoir les messages téléphone verrouillé.", "Bildirimleri açarsan telefon kilitliyken de gelir."],
+"Mitteilungen einschalten": ["Activer les notifications", "Bildirimleri aç"],
+"Sperr jetzt dein Handy. In 10 Sekunden kommt eine Testmeldung.": ["Verrouille ton téléphone. Un message de test arrive dans 10 secondes.", "Şimdi telefonunu kilitle. 10 saniye içinde deneme bildirimi gelecek."],
+"Registrieren": ["S’inscrire", "Kayıt ol"],
+"Anmelden": ["Se connecter", "Giriş yap"],
+"Ich habe schon einen Zugang": ["J’ai déjà un compte", "Zaten hesabım var"],
+"Neu hier? Registrieren": ["Nouveau ? S’inscrire", "Yeni misin? Kayıt ol"],
+"Leg dir einen Zugang an. Du brauchst nur einen Namen und ein Passwort.": ["Crée ton compte. Un nom et un mot de passe suffisent.", "Hesap oluştur. Sadece bir ad ve şifre yeterli."],
+"Melde dich mit deinem Namen und Passwort an.": ["Connecte-toi avec ton nom et ton mot de passe.", "Adın ve şifrenle giriş yap."],
+"Angemeldet als {n}": ["Connecté : {n}", "Giriş yapan: {n}"],
+"Keine Verbindung. Bitte noch einmal versuchen.": ["Pas de connexion. Réessaie.", "Bağlantı yok. Lütfen tekrar dene."],
+"Inhaber": ["Propriétaire", "Sahibi"],
+"Mitarbeiter": ["Employé", "Çalışan"],
+"Entfernen": ["Retirer", "Çıkar"],
+"Wirklich?": ["Vraiment ?", "Emin misin?"],
+"{n} ist entfernt. Es gilt ein neuer Code.": ["{n} a été retiré. Un nouveau code est valable.", "{n} çıkarıldı. Artık yeni kod geçerli."],
+"unter 1 Sek.": ["moins de 1 s", "1 sn’den az"],
+"{n} Sek.": ["{n} s", "{n} sn"],
+"{n} Min.": ["{n} min", "{n} dk"],
+"Senden: {a} Ankunft bei Stand 1: {b}": ["Envoi : {a}. Arrivée au stand 1 : {b}", "Gönderme: {a}. Stant 1’e ulaşma: {b}"],
+"nicht bestätigt": ["non confirmée", "onaylanmadı"],
+"Mitteilung": ["notification", "bildirim"],
+"Seite offen": ["page ouverte", "sayfa açık"],
+"Noch keine Meldungen.": ["Aucune demande.", "Henüz bildirim yok."],
+"Gerade nicht abrufbar.": ["Indisponible pour le moment.", "Şu anda alınamıyor."],
+"Hier kannst du dich für unseren Stand registrieren: {u}": ["Inscris-toi ici pour notre stand : {u}", "Stantımız için buradan kayıt olabilirsin: {u}"],
+"Einladung kopiert.": ["Invitation copiée.", "Davet kopyalandı."],
+"Abmelden hat nicht geklappt.": ["La déconnexion n’a pas marché.", "Çıkış yapılamadı."],
+"Keine Verbindung. Neuer Versuch …": ["Pas de connexion. Nouvel essai …", "Bağlantı yok. Tekrar deneniyor …"],
+"In diesem Zeitraum gibt es keine Meldungen.": ["Aucune demande sur cette période.", "Bu dönemde bildirim yok."],
+"Tippe auf einen Balken für die Einzelheiten.": ["Touche une barre pour voir le détail.", "Ayrıntılar için bir çubuğa dokun."],
+"offen": ["en attente", "bekliyor"],
+"Bitte anmelden.": ["Connecte-toi.", "Lütfen giriş yap."],
+"Zu viele Versuche. Bitte später noch einmal probieren.": ["Trop d’essais. Réessaie plus tard.", "Çok fazla deneme. Lütfen daha sonra tekrar dene."],
+"Der Name braucht 2 bis 40 Zeichen.": ["Le nom doit avoir 2 à 40 caractères.", "Ad 2 ile 40 karakter arasında olmalı."],
+"Das Passwort braucht mindestens 8 Zeichen.": ["Le mot de passe doit avoir au moins 8 caractères.", "Şifre en az 8 karakter olmalı."],
+"Diesen Team-Code gibt es nicht.": ["Ce code d’équipe n’existe pas.", "Böyle bir ekip kodu yok."],
+"Dieser Name ist schon vergeben.": ["Ce nom est déjà pris.", "Bu ad zaten alınmış."],
+"Name oder Passwort stimmt nicht.": ["Nom ou mot de passe incorrect.", "Ad veya şifre yanlış."],
+"Diese Meldung gibt es nicht mehr.": ["Cette demande n’existe plus.", "Bu bildirim artık yok."],
+"Das geht bei dieser Meldung nicht mehr.": ["Ce n’est plus possible pour cette demande.", "Bu bildirim için artık mümkün değil."],
+"Da ist etwas schiefgelaufen.": ["Une erreur s’est produite.", "Bir hata oluştu."]};
+const ORT={de:'de-DE',fr:'fr-FR',tr:'tr-TR'};
+let sprache=(()=>{let s;try{s=localStorage.sprache}catch{}s=s||navigator.language.slice(0,2);return ORT[s]?s:'de'})();
+/* Übersetzen: der deutsche Text ist der Schlüssel, {x} wird eingesetzt */
+const _=(x,w={})=>{const i=['fr','tr'].indexOf(sprache),r=i<0?x:W[x]?.[i]??x;return r.replace(/\{(\w)\}/g,(m,k)=>w[k]??m)};
+const $=i=>document.getElementById(i), NAME={zucker:'Zuckersirup',schoko:'Schokolade',zahnstocher:'Zahnstocher',servietten:'Servietten',teller:'Teller',vollmilch:'Kuvertüre Vollmilch',weiss:'Kuvertüre Weiß'};
+const bekannteSorte=m=>m.sorte==='text'?!!m.text:Object.hasOwn(NAME,m.sorte);
+const name=m=>m.sorte==='text'?m.text:_(NAME[m.sorte]);
+const klasse=m=>({zucker:'zucker',schoko:'schoko',vollmilch:'milch',weiss:'weiss'}[m.sorte]||'mat');
+const hergestellt=m=>m.sorte==='zucker'||m.sorte==='schoko';
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let ich=null,quelle=null,letzte=0,versatz=0,leute=[],rolle='',alle=[],geladen=false,bekannt=null,tonAn=true,ctx=null,gestoppt=false;
 const sende=new Map(); // Meldungen, die noch nicht bestätigt sind
@@ -140,7 +319,7 @@ function netz(t){$('netz').hidden=!t;$('netz').textContent=t||''}
 async function api(weg,daten,ms=10000){
   const o=daten?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(daten)}:{};
   const a=await fetch('/api/'+weg,{...o,signal:AbortSignal.timeout(ms)}),j=await a.json().catch(()=>({}));
-  if(!a.ok){if(a.status===401&&ich){zurTuer()}throw Object.assign(new Error(j.fehler||'Das hat nicht geklappt.'),{code:a.status})}
+  if(!a.ok){if(a.status===401&&ich){zurTuer()}throw Object.assign(new Error(_(j.fehler||_('Das hat nicht geklappt.'))),{code:a.status})}
   return j;
 }
 function verbinden(){
@@ -148,29 +327,29 @@ function verbinden(){
   const q=quelle=new EventSource('/api/ereignisse');
   q.onmessage=e=>{letzte=Date.now();versatz=0;const s=JSON.parse(e.data);versatz=s.jetzt-Date.now();netz('');neu(s)};
   q.addEventListener('puls',()=>{letzte=Date.now()});
-  q.onerror=()=>{if(q!==quelle)return;netz('Keine Verbindung. Meldungen kommen gerade nicht an.');if(q.readyState===2)pruefen()};
+  q.onerror=()=>{if(q!==quelle)return;netz(_('Keine Verbindung. Meldungen kommen gerade nicht an.'));if(q.readyState===2)pruefen()};
 }
 async function pruefen(){try{await api('ich');setTimeout(()=>{if(ich&&quelle?.readyState===2)verbinden()},3000)}catch(e){if(e.code!==401)setTimeout(()=>{if(ich)pruefen()},4000)}}
 /* Der Server meldet sich alle 5 Sekunden. Bleibt er still, neu verbinden. */
-setInterval(()=>{if(ich&&Date.now()-letzte>13000){netz('Keine Verbindung. Meldungen kommen gerade nicht an.');verbinden()}},2000);
-addEventListener('offline',()=>{if(ich)netz('Kein Internet. Meldungen kommen gerade nicht an.')});
+setInterval(()=>{if(ich&&Date.now()-letzte>13000){netz(_('Keine Verbindung. Meldungen kommen gerade nicht an.'));verbinden()}},2000);
+addEventListener('offline',()=>{if(ich)netz(_('Kein Internet. Meldungen kommen gerade nicht an.'))});
 addEventListener('online',()=>{if(ich)verbinden()});
 
 /* Ausgang: Meldungen bleiben auf dem Handy, bis der Server sie bestätigt hat */
 const AUFGEBEN=600000,offenSenden=new Set();
-function ablegen(){try{localStorage.ausgang=JSON.stringify([...sende.values()].map(({id,sorte,los})=>({id,sorte,los})))}catch{}}
-function ausgangLaden(){try{for(const m of JSON.parse(localStorage.ausgang||'[]'))if(NAME[m.sorte]&&!sende.has(m.id)){sende.set(m.id,{...m,at:m.los,status:'haengt'});absenden(m.id)}}catch{}}
-function melden(sorte){
+function ablegen(){try{localStorage.ausgang=JSON.stringify([...sende.values()].map(({id,sorte,text,los})=>({id,sorte,text,los})))}catch{}}
+function ausgangLaden(){try{for(const m of JSON.parse(localStorage.ausgang||'[]'))if(bekannteSorte(m)&&!sende.has(m.id)){sende.set(m.id,{...m,at:m.los,status:'haengt'});absenden(m.id)}}catch{}}
+function melden(sorte,text){
   const id=Date.now()+'-'+Math.random().toString(36).slice(2,7),los=Date.now();
-  sende.set(id,{id,sorte,los,at:los+versatz,status:'sendet'});ablegen();malen();absenden(id);
+  sende.set(id,{id,sorte,text,los,at:los+versatz,status:'sendet'});ablegen();malen();absenden(id);
 }
 async function absenden(id){
   if(offenSenden.has(id))return;offenSenden.add(id);
   while(ich&&sende.has(id)){
     const m=sende.get(id),alt=Date.now()-m.los;
     if(alt>AUFGEBEN){m.status='fehler';malen();break}
-    try{await api('meldung',{id,sorte:m.sorte,gewartet:alt},5000);sende.delete(id);
-      if(!alle.some(a=>a.id===id))alle.unshift({id,sorte:m.sorte,at:m.at,status:'offen'});ablegen();malen();break}
+    try{await api('meldung',{id,sorte:m.sorte,text:m.text,gewartet:alt},5000);sende.delete(id);
+      if(!alle.some(a=>a.id===id))alle.unshift({id,sorte:m.sorte,text:m.text,at:m.at,status:'offen'});ablegen();malen();break}
     catch(x){if(!sende.has(id))break;
       if(x.code>=400&&x.code<500){m.status='fehler';malen();break}
       m.status='haengt';malen();await new Promise(r=>setTimeout(r,2000))}
@@ -180,13 +359,13 @@ async function absenden(id){
 async function status(id,s,b){
   if(b)b.disabled=true;
   for(let i=0;;i++)try{await api('status',{id,status:s},5000);netz('');return}
-  catch(x){if(i<4&&!(x.code>=400&&x.code<500)){netz('Schlechtes Netz. Wird noch einmal gesendet …');await new Promise(r=>setTimeout(r,1500));continue}
-    if(b)b.disabled=false;netz(x.code===409?x.message:'Das hat nicht geklappt. Bitte noch einmal tippen.');return}
+  catch(x){if(i<4&&!(x.code>=400&&x.code<500)){netz(_('Schlechtes Netz. Wird noch einmal gesendet …'));await new Promise(r=>setTimeout(r,1500));continue}
+    if(b)b.disabled=false;netz(x.code===409?x.message:_('Das hat nicht geklappt. Bitte noch einmal tippen.'));return}
 }
 
 /* Anzeige */
-const seit=t=>{const m=Math.floor(Math.max(0,Date.now()+versatz-t)/60000);return m<1?'gerade eben':'seit '+m+' Min.'};
-const zeit=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const seit=t=>{const m=Math.floor(Math.max(0,Date.now()+versatz-t)/60000);return m<1?_('gerade eben'):_('seit {n} Min.',{n:m})};
+const zeit=t=>new Date(t).toLocaleTimeString(ORT[sprache],{hour:'2-digit',minute:'2-digit'});
 const karten=new Map();
 function malen(){
   const offen=alle.filter(m=>m.status==='offen'||m.status==='arbeit').sort((a,b)=>a.at-b.at);
@@ -194,32 +373,33 @@ function malen(){
     for(const [id,k] of karten)if(!offen.some(m=>m.id===id)){k.remove();karten.delete(id)}
     for(const m of offen){
       let k=karten.get(m.id);
-      if(!k){k=el('section','ruf '+m.sorte);const d=el('div');d.append(el('h2','',NAME[m.sorte]),el('p','wann'));
-        const kn=el('div','knoepfe'),los=el('button','los','Wird hergestellt'),b=el('button','','Fertig');
-        los.onclick=()=>status(m.id,'arbeit',los);b.onclick=()=>status(m.id,'fertig',b);kn.append(los,b);k.append(d,el('p','dran','Wird hergestellt'),kn);karten.set(m.id,k);$('l1').append(k)}
+      if(!k){k=el('section','ruf '+klasse(m));const d=el('div');d.append(el('h2','',name(m)),el('p','wann'));
+        const kn=el('div','knoepfe'),los=el('button','los',hergestellt(m)?_('Wird hergestellt'):_('Wird vorbereitet')),b=el('button','',_('Fertig'));
+        los.onclick=()=>status(m.id,'arbeit',los);b.onclick=()=>status(m.id,'fertig',b);kn.append(los,b);k.append(d,el('p','dran',hergestellt(m)?_('Wird hergestellt'):_('Wird vorbereitet')),kn);karten.set(m.id,k);$('l1').append(k)}
       k.querySelector('.dran').hidden=m.status!=='arbeit';k.querySelector('.los').hidden=m.status==='arbeit';
-      k.querySelector('.wann').textContent=m.von+', '+zeit(m.at)+' Uhr, '+seit(m.at);
+      k.querySelector('.wann').textContent=m.von+', '+_('{z} Uhr',{z:zeit(m.at)})+', '+seit(m.at);
     }
     $('leer').hidden=offen.length>0;
-    if(geladen){$('leerT').textContent='Alles erledigt';$('leerP').textContent='Neue Meldungen erscheinen hier mit Ton.'}
+    if(geladen){$('leerT').textContent=_('Alles erledigt');$('leerP').textContent=_('Neue Meldungen erscheinen hier mit Ton.')}
     const l=alle.filter(m=>m.status==='fertig').sort((a,b)=>b.um-a.um)[0];
-    $('letzte').hidden=!l;if(l){$('letzteT').textContent=NAME[l.sorte];$('holen').onclick=()=>status(l.id,'offen')}
+    $('letzte').hidden=!l;if(l){$('letzteT').textContent=name(l);$('holen').onclick=()=>status(l.id,'offen')}
   }
   if(rolle==='2'){
     const z=[...sende.values(),...offen.filter(m=>!sende.has(m.id)).reverse(),...alle.filter(m=>m.status==='fertig'&&Date.now()+versatz-m.um<300000).sort((a,b)=>b.um-a.um)];
-    $('hinweis').textContent='Noch nichts gemeldet.';$('hinweis').hidden=z.length>0;
+    $('hinweis').textContent=_('Noch nichts gemeldet.');$('hinweis').hidden=z.length>0;
     $('l2').replaceChildren(...z.map(m=>{
       const r=el('div','zeile'+(m.status==='fertig'||m.status==='arbeit'?' '+m.status:'')),d=el('div');
-      const t={sendet:'Wird gesendet …',haengt:'Schlechtes Netz, wird weiter gesendet. Handy bitte offen lassen.',fehler:'Nicht angekommen',offen:(m.empfangen?'Auf dem Handy von Stand 1, ':'Gesendet, noch nicht auf dem Handy von Stand 1, ')+seit(m.at),arbeit:'Wird gerade hergestellt',fertig:'Fertig, bitte abholen'}[m.status];
-      d.append(el('b','',NAME[m.sorte]),el('span','',t));r.append(el('i',m.sorte),d);
-      if(m.status==='offen'){const b=el('button','','Stornieren');b.onclick=()=>status(m.id,'storno',b);r.append(b)}
-      if(m.status==='fehler'){const b=el('button','','Nochmal');b.onclick=()=>{const x=sende.get(m.id);if(!x)return;x.los=Date.now();x.at=x.los+versatz;x.status='sendet';ablegen();malen();absenden(x.id)};r.append(b)}
+      const t={sendet:_('Wird gesendet …'),haengt:_('Schlechtes Netz, wird weiter gesendet. Handy bitte offen lassen.'),fehler:_('Nicht angekommen'),offen:(m.empfangen?_('Auf dem Handy von Stand 1'):_('Gesendet, noch nicht auf dem Handy von Stand 1'))+', '+seit(m.at),arbeit:hergestellt(m)?_('Wird gerade hergestellt'):_('Wird gerade vorbereitet'),fertig:_('Fertig, bitte abholen')}[m.status];
+      d.append(el('b','',name(m)),el('span','',t));r.append(el('i',klasse(m)),d);
+      if(m.status==='offen'){const b=el('button','',_('Stornieren'));b.onclick=()=>status(m.id,'storno',b);r.append(b)}
+      if(m.status==='fehler'){const b=el('button','',_('Nochmal'));b.onclick=()=>{const x=sende.get(m.id);if(!x)return;x.los=Date.now();x.at=x.los+versatz;x.status='sendet';ablegen();malen();absenden(x.id)};r.append(b)}
       return r}));
   }
 }
-const bestaetigt=new Set();
+let version;const bestaetigt=new Set();
 function neu(s){
-  geladen=true;leute=s.mitglieder;alle=s.meldungen.filter(m=>NAME[m.sorte]);
+  version??=s.version;if(s.version!==version&&!$('txt').value&&$('tuer').hidden){location.reload();return}
+  geladen=true;leute=s.mitglieder;alle=s.meldungen.filter(bekannteSorte);
   const jetzt=new Map(alle.map(m=>[m.id,m.status]));
   if(rolle==='1'&&alle.some(m=>m.status==='offen'&&(!bekannt||!bekannt.has(m.id))))klang([880,1175,1480],3);
   if(rolle==='2'&&bekannt&&alle.some(m=>m.status==='fertig'&&['offen','arbeit'].includes(bekannt.get(m.id))))klang([660,990],2);
@@ -233,9 +413,12 @@ function start(r){
   if(r==='1'){if(alle.some(m=>m.status==='offen'))klang([880,1175,1480],2);else klang([880],1)}
 }
 $('w1').onclick=()=>start('1');$('w2').onclick=()=>start('2');
-$('bz').onclick=()=>melden('zucker');$('bs').onclick=()=>melden('schoko');
+for(const b of document.querySelectorAll('[data-s]'))b.onclick=()=>melden(b.dataset.s);
+function reiter(n){$('m1').hidden=n!==1;$('m2').hidden=n!==2;$('r1').setAttribute('aria-pressed',n===1);$('r2').setAttribute('aria-pressed',n===2)}
+$('r1').onclick=()=>reiter(1);$('r2').onclick=()=>reiter(2);
+$('tf').onsubmit=e=>{e.preventDefault();const x=$('txt').value.replace(/\s+/g,' ').trim();if(!x)return;melden('text',x);$('txt').value='';$('txt').blur()};
 for(const b of document.querySelectorAll('.zurueck'))b.onclick=()=>{rolle='';merke('');pushMalen();$('s1').hidden=$('s2').hidden=true;$('wahl').hidden=false};
-$('ton').onclick=()=>{tonAn=!tonAn;$('ton').textContent=tonAn?'Ton an':'Ton aus';klang([880],1)};
+$('ton').onclick=()=>{tonAn=!tonAn;$('ton').textContent=tonAn?_('Ton an'):_('Ton aus');klang([880],1)};
 setInterval(()=>{if(rolle)malen()},20000);
 setInterval(()=>{if(rolle==='1'&&alle.some(m=>m.status==='offen'))klang([880,1175,1480],1)},20000);
 
@@ -251,65 +434,121 @@ const alsApp=navigator.standalone===true||matchMedia('(display-mode: standalone)
 const anbei=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('zeit')),ms))]);
 function pushMalen(){
   const p=$('push'),b=$('pushB');p.hidden=!ich||!pushFertig||(!!abo&&!!rolle);b.hidden=false;if(p.hidden)return;
-  if(abo){$('pushT').textContent=pushText||'Meldungen bei gesperrtem Handy sind an.';b.textContent='Testen';return}
-  if(iphone&&!alsApp){$('pushT').textContent='Für Meldungen bei gesperrtem iPhone: unten auf Teilen tippen, „Zum Home-Bildschirm“ wählen und Standruf dann von dort öffnen.';b.hidden=true;return}
-  if(!kannPush){$('pushT').textContent=iphone?'Für Meldungen bei gesperrtem iPhone ist mindestens iOS 16.4 nötig.':'Dieser Browser kann keine Meldungen bei gesperrtem Handy.';b.hidden=true;return}
-  if(Notification.permission==='denied'){$('pushT').textContent='Mitteilungen sind gesperrt. Erlaube sie in den Einstellungen des Handys unter Mitteilungen, Standruf.';b.hidden=true;return}
-  $('pushT').textContent=pushText||'Meldungen kommen auch bei gesperrtem Handy, wenn du sie einschaltest.';b.textContent='Mitteilungen einschalten';
+  if(abo){$('pushT').textContent=_(pushText)||_('Meldungen bei gesperrtem Handy sind an.');b.textContent=_('Testen');return}
+  if(iphone&&!alsApp){$('pushT').textContent=_('Für Meldungen bei gesperrtem iPhone: unten auf Teilen tippen, „Zum Home-Bildschirm“ wählen und Standruf dann von dort öffnen.');b.hidden=true;return}
+  if(!kannPush){$('pushT').textContent=iphone?_('Für Meldungen bei gesperrtem iPhone ist mindestens iOS 16.4 nötig.'):_('Dieser Browser kann keine Meldungen bei gesperrtem Handy.');b.hidden=true;return}
+  if(Notification.permission==='denied'){$('pushT').textContent=_('Mitteilungen sind gesperrt. Erlaube sie in den Einstellungen des Handys unter Mitteilungen, Standruf.');b.hidden=true;return}
+  $('pushT').textContent=_(pushText)||_('Meldungen kommen auch bei gesperrtem Handy, wenn du sie einschaltest.');b.textContent=_('Mitteilungen einschalten');
 }
 async function abonnieren(){
   const {key}=await api('pushkey'),reg=await anbei(navigator.serviceWorker.ready,10000);
   const k=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   const s=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});
-  await api('geraet',{sub:s.toJSON(),rolle});abo=s;
+  await api('geraet',{sub:s.toJSON(),rolle,sprache});abo=s;
 }
-async function geraet(){if(abo)try{await api('geraet',{sub:abo.toJSON(),rolle})}catch{setTimeout(geraet,10000)}}
+async function geraet(){if(abo)try{await api('geraet',{sub:abo.toJSON(),rolle,sprache})}catch{setTimeout(geraet,10000)}}
 async function pushStart(){pushText='';if(kannPush&&Notification.permission==='granted')try{await abonnieren()}catch{}pushFertig=true;pushMalen()}
 $('pushB').onclick=async()=>{const b=$('pushB');b.disabled=true;
-  try{if(abo){await api('probe',{endpoint:abo.endpoint});pushText='Sperr jetzt dein Handy. In 10 Sekunden kommt eine Testmeldung.'}
+  try{if(abo){await api('probe',{endpoint:abo.endpoint});pushText=('Sperr jetzt dein Handy. In 10 Sekunden kommt eine Testmeldung.')}
     else if(await Notification.requestPermission()==='granted'){pushText='';await abonnieren()}}
-  catch(x){pushText=x.code?x.message:'Das hat nicht geklappt. Bitte noch einmal tippen.'}
+  catch(x){pushText=x.code?x.message:_('Das hat nicht geklappt. Bitte noch einmal tippen.')}
   b.disabled=false;pushMalen()};
 if(kannPush)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
+/* Auswertung */
+const GRUPPE=[['zucker','Zuckersirup'],['schoko','Schokolade'],['mat','Material']],gruppe=z=>z.sorte==='zucker'||z.sorte==='schoko'?z.sorte:'mat';
+let woche=false,zeilen=[],wahlBalken=null,abfrage=0;
+const datum=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const tagPlus=(s,n)=>{const [j,m,t]=s.split('-').map(Number);return new Date(j,m-1,t+n)};
+async function auswerten(){
+  const s=$('tag').value;if(!s)return;const nr=++abfrage,heute=datum(new Date());
+  $('nach').disabled=s>=heute;wahlBalken=null;
+  $('zTag').setAttribute('aria-pressed',!woche);$('zWoche').setAttribute('aria-pressed',woche);
+  try{const x=await api('verlauf?von='+tagPlus(s,woche?-6:0).getTime()+'&bis='+tagPlus(s,1).getTime());if(nr!==abfrage)return;zeilen=x.zeilen;auswMalen()}
+  catch(e){if(nr===abfrage){$('auswInhalt').hidden=true;$('auswP').hidden=false;$('auswP').textContent=_('Gerade nicht abrufbar.')}}
+}
+function auswMalen(){
+  const s=$('tag').value;$('auswInhalt').hidden=!zeilen.length;$('auswP').hidden=!!zeilen.length&&!woche;
+  $('auswP').textContent=zeilen.length?tagPlus(s,-6).toLocaleDateString(ORT[sprache],{day:'numeric',month:'long'})+' – '+tagPlus(s,0).toLocaleDateString(ORT[sprache],{day:'numeric',month:'long'}):_('In diesem Zeitraum gibt es keine Meldungen.');
+  if(!zeilen.length)return;
+  const fertig=zeilen.filter(z=>z.status==='fertig');
+  $('zAnz').textContent=zeilen.length;$('zDau').textContent=fertig.length?dauer(fertig.reduce((a,z)=>a+Math.max(0,z.um-z.at),0)/fertig.length):'–';
+  $('leg').replaceChildren(...GRUPPE.map(([g,n])=>{const e=el('span','',_(n));e.style.setProperty('--f','var(--c-'+g+')');return e}));
+  /* Fächer: Stunden des Tages oder 7 Tage */
+  let f;
+  if(woche)f=Array.from({length:7},(_x,i)=>{const d=tagPlus(s,i-6),k=datum(d);return{kurz:d.toLocaleDateString(ORT[sprache],{weekday:'short'}),lang:d.toLocaleDateString(ORT[sprache],{weekday:'long',day:'numeric',month:'long'}),z:zeilen.filter(z=>datum(new Date(z.at))===k)}});
+  else{const h=zeilen.map(z=>new Date(z.at).getHours());let a=Math.min(...h),b=Math.max(...h);while(b-a<7){if(b<23)b++;if(b-a<7&&a>0)a--}
+    f=Array.from({length:b-a+1},(_x,i)=>({kurz:String(a+i),lang:(a+i)+':00 – '+(a+i+1)+':00',z:zeilen.filter(z=>new Date(z.at).getHours()===a+i)}))}
+  const max=Math.max(...f.map(x=>x.z.length));
+  $('bild').replaceChildren(...f.map((x,i)=>{const b=el('button');b.setAttribute('aria-pressed',wahlBalken===i);b.setAttribute('aria-label',x.lang+': '+x.z.length);b.title=x.lang+': '+x.z.length;
+    if(x.z.length)b.append(el('span','',x.z.length));
+    for(const [g] of [...GRUPPE].reverse()){const n=x.z.filter(z=>gruppe(z)===g).length;if(n){const e=el('i');e.style.height=n/max*200+'px';e.style.setProperty('--f','var(--c-'+g+')');b.append(e)}}
+    b.onclick=()=>{wahlBalken=wahlBalken===i?null:i;auswMalen()};return b}));
+  const schritt=f.length>14?2:1;$('achse').replaceChildren(...f.map((x,i)=>el('span','',i%schritt?'':x.kurz)));
+  const w=wahlBalken==null?null:f[wahlBalken],z=w?w.z:zeilen;
+  $('wahlB').textContent=w?w.lang+': '+w.z.length:_('Tippe auf einen Balken für die Einzelheiten.');
+  const summe=new Map();for(const x of z){const k=x.sorte==='text'?'t'+x.text.toLowerCase():x.sorte,e=summe.get(k)||{n:0,x};e.n++;summe.set(k,e)}
+  const reihe=(...t)=>{const r=el('tr');r.append(...t.map(([x,c])=>el('td',c||'',x)));return r};
+  $('summe').replaceChildren(...[...summe.values()].sort((a,b)=>b.n-a.n).map(e=>reihe([name(e.x)],[e.n+'×'])));
+  $('uhrzeiten').replaceChildren(...z.map(x=>reihe([(woche?new Date(x.at).toLocaleDateString(ORT[sprache],{weekday:'short'})+' ':'')+zeit(x.at),'uhr'],[name(x)],[x.status==='fertig'?dauer(Math.max(0,x.um-x.at)):_('offen')])));
+}
+$('auswAuf').onclick=()=>{$('tag').value=$('tag').max=datum(new Date());woche=false;zeilen=[];$('auswInhalt').hidden=true;$('auswP').textContent=_('Lädt …');$('auswP').hidden=false;zeige('ausw');auswerten()};
+$('auswZu').onclick=()=>zeige('wahl');$('tag').onchange=auswerten;
+$('vor').onclick=()=>{$('tag').value=datum(tagPlus($('tag').value||datum(new Date()),-1));auswerten()};
+$('nach').onclick=()=>{$('tag').value=datum(tagPlus($('tag').value||datum(new Date()),1));auswerten()};
+$('zTag').onclick=()=>{woche=false;auswerten()};$('zWoche').onclick=()=>{woche=true;auswerten()};
 
 /* Registrieren und Anmelden */
 let neuKonto=true;
 function zeige(id){for(const m of document.querySelectorAll('main'))m.hidden=m.id!==id;scrollTo(0,0)}
 function modus(n){neuKonto=n;$('fehler').hidden=true;$('tcL').hidden=$('pwH').hidden=!n;$('pw').autocomplete=n?'new-password':'current-password';
-  $('ab').textContent=n?'Registrieren':'Anmelden';$('um').textContent=n?'Ich habe schon einen Zugang':'Neu hier? Registrieren';
-  $('tuerP').textContent=n?'Leg dir einen Zugang an. Du brauchst nur einen Namen und ein Passwort.':'Melde dich mit deinem Namen und Passwort an.'}
+  $('ab').textContent=n?_('Registrieren'):_('Anmelden');$('um').textContent=n?_('Ich habe schon einen Zugang'):_('Neu hier? Registrieren');
+  $('tuerP').textContent=n?_('Leg dir einen Zugang an. Du brauchst nur einen Namen und ein Passwort.'):_('Melde dich mit deinem Namen und Passwort an.')}
 function zurTuer(){ich=null;rolle='';alle=[];bekannt=null;geladen=false;sende.clear();ablegen();quelle?.close();quelle=null;netz('');merke('');abo=null;pushMalen();modus(false);zeige('tuer')}
-function drin(p){ich=p;$('werbin').textContent='Angemeldet als '+p.name;$('pw').value='';verbinden();const g=gemerkt();if(g==='1'||g==='2')start(g);else zeige('wahl');pushStart();ausgangLaden()}
+function drin(p){ich=p;$('werbin').textContent=_('Angemeldet als {n}',{n:p.name});$('pw').value='';verbinden();const g=gemerkt();if(g==='1'||g==='2')start(g);else zeige('wahl');pushStart();ausgangLaden()}
 $('um').onclick=()=>modus(!neuKonto);
 $('f').onsubmit=async e=>{e.preventDefault();$('ab').disabled=true;$('fehler').hidden=true;
   const d={name:$('name').value,passwort:$('pw').value};if(neuKonto)d.code=$('tc').value;
   try{const p=await api(neuKonto?'registrieren':'anmelden',d);history.replaceState(null,'','/');drin(p);if(neuKonto&&p.inhaber)teamAuf()}
-  catch(x){$('fehler').textContent=x.code?x.message:'Keine Verbindung. Bitte noch einmal versuchen.';$('fehler').hidden=false}
+  catch(x){$('fehler').textContent=x.code?x.message:_('Keine Verbindung. Bitte noch einmal versuchen.');$('fehler').hidden=false}
   $('ab').disabled=false};
 /* Team */
 function teamMalen(){$('nurInhaber').hidden=!ich.inhaber;$('code').textContent=ich.code||'';
-  $('leute').replaceChildren(...leute.map(l=>{const r=el('div','zeile'),d=el('div');d.append(el('b','',l.name),el('span','',l.inhaber?'Inhaber':'Mitarbeiter'));r.append(d);
-    if(ich.inhaber&&!l.inhaber){const b=el('button','','Entfernen');b.onclick=async()=>{if(b.textContent!=='Wirklich?'){b.textContent='Wirklich?';return}
-      try{ich=await api('entfernen',{name:l.name});$('teamP').textContent=l.name+' ist entfernt. Es gilt ein neuer Code.';teamMalen()}catch(x){$('teamP').textContent=x.message}};r.append(b)}
+  $('leute').replaceChildren(...leute.map(l=>{const r=el('div','zeile'),d=el('div');d.append(el('b','',l.name),el('span','',l.inhaber?_('Inhaber'):_('Mitarbeiter')));r.append(d);
+    if(ich.inhaber&&!l.inhaber){const b=el('button','',_('Entfernen'));b.onclick=async()=>{if(!b.dataset.ja){b.dataset.ja=1;b.textContent=_('Wirklich?');return}
+      try{ich=await api('entfernen',{name:l.name});$('teamP').textContent=_('{n} ist entfernt. Es gilt ein neuer Code.',{n:l.name});teamMalen()}catch(x){$('teamP').textContent=x.message}};r.append(b)}
     return r}))}
-const dauer=ms=>ms<1000?'unter 1 Sek.':ms<120000?Math.round(ms/1000)+' Sek.':Math.round(ms/60000)+' Min.';
+const dauer=ms=>ms<1000?_('unter 1 Sek.'):ms<120000?_('{n} Sek.',{n:Math.round(ms/1000)}):_('{n} Min.',{n:Math.round(ms/60000)});
 async function protokoll(){
   try{const {zeilen}=await api('protokoll');
     $('proto').replaceChildren(...(zeilen.length?zeilen.map(z=>{const r=el('div','zeile'),d=el('div');
-      d.append(el('b','',new Date(z.at).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})+' '+NAME[z.sorte]),
-        el('span','','Senden: '+dauer(z.senden)+' Ankunft bei Stand 1: '+(z.ankunft==null?'nicht bestätigt.':dauer(z.ankunft)+(z.weg==='push'?' (Mitteilung)':' (Seite offen)'))));
-      r.append(el('i',z.sorte),d);return r}):[el('p','','Noch keine Meldungen.')]))}catch{$('proto').textContent='Gerade nicht abrufbar.'}}
+      d.append(el('b','',new Date(z.at).toLocaleString(ORT[sprache],{weekday:'short',hour:'2-digit',minute:'2-digit'})+' '+name(z)),
+        el('span','',_('Senden: {a} Ankunft bei Stand 1: {b}',{a:dauer(z.senden),b:z.ankunft==null?_('nicht bestätigt'):dauer(z.ankunft)+' ('+(z.weg==='push'?_('Mitteilung'):_('Seite offen'))+')'})));
+      r.append(el('i',klasse(z)),d);return r}):[el('p','',_('Noch keine Meldungen.'))]))}catch{$('proto').textContent=_('Gerade nicht abrufbar.')}}
 function teamAuf(){protokoll();$('teamP').textContent='';teamMalen();zeige('team')}
 $('teamAuf').onclick=teamAuf;$('teamZu').onclick=()=>zeige('wahl');
-$('teilen').onclick=async()=>{const u=location.origin+'/#'+ich.code,t='Hier kannst du dich für unseren Stand registrieren: '+u;
-  try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);$('teamP').textContent='Einladung kopiert.'}}catch(x){if(x.name!=='AbortError')$('teamP').textContent=u}};
-$('raus').onclick=async()=>{try{await api('abmelden',{endpoint:abo?.endpoint});abo?.unsubscribe().catch(()=>{});zurTuer()}catch{$('teamP').textContent='Abmelden hat nicht geklappt.'}};
+$('teilen').onclick=async()=>{const u=location.origin+'/#'+ich.code,t=_('Hier kannst du dich für unseren Stand registrieren: {u}',{u});
+  try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);$('teamP').textContent=_('Einladung kopiert.')}}catch(x){if(x.name!=='AbortError')$('teamP').textContent=u}};
+$('raus').onclick=async()=>{try{await api('abmelden',{endpoint:abo?.endpoint});abo?.unsubscribe().catch(()=>{});zurTuer()}catch{$('teamP').textContent=_('Abmelden hat nicht geklappt.')}};
+
+/* Sprache */
+const feste=[],lauf=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+for(let n;n=lauf.nextNode();){const x=n.data.trim();if(x&&!n.parentElement.closest('script,style,.sprache')&&W[x])feste.push([n,x])}
+const etiketten=[...document.querySelectorAll('[aria-label]')].map(e=>[e,e.getAttribute('aria-label')]);
+function spracheMalen(){
+  document.documentElement.lang=sprache;for(const [n,x] of feste)n.data=_(x);for(const [e,x] of etiketten)e.setAttribute('aria-label',_(x));
+  for(const b of document.querySelectorAll('[data-l]'))b.setAttribute('aria-pressed',b.dataset.l===sprache);
+  $('ton').textContent=_(tonAn?'Ton an':'Ton aus');for(const k of karten.values())k.remove();karten.clear();
+  modus(neuKonto);if(ich){$('werbin').textContent=_('Angemeldet als {n}',{n:ich.name});pushMalen();malen();teamMalen();if(!$('team').hidden)protokoll()}
+}
+for(const b of document.querySelectorAll('[data-l]'))b.onclick=()=>{sprache=b.dataset.l;try{localStorage.sprache=sprache}catch{}netz('');spracheMalen();geraet()};
+spracheMalen();
 
 const einladung=location.hash.slice(1).toUpperCase();
 async function beginn(){
   try{drin(await api('ich'))}
   catch(x){if(x.code===401){modus(true);if(/^[A-Z0-9]{8}$/.test(einladung))$('tc').value=einladung;zeige('tuer')}
-    else{netz('Keine Verbindung. Neuer Versuch …');setTimeout(beginn,4000);return}netz('')}
+    else{netz(_('Keine Verbindung. Neuer Versuch …'));setTimeout(beginn,4000);return}netz('')}
 }
 beginn();
 }
