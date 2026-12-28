@@ -42,15 +42,17 @@ export function gueltig(s) {
 }
 export const kennung = (endpoint) => createHash("sha256").update(endpoint).digest("hex").slice(0, 32);
 
-/** Liefert false, wenn das Gerät abgemeldet ist und vergessen werden soll. */
+/** "ok", "weg" (Gerät abgemeldet, vergessen), "nochmal" (vorübergehend) oder "nein" (dauerhaft abgelehnt). */
 export async function senden(sub, inhalt, schluessel, kontakt) {
   try {
     const a = await fetch(sub.endpoint, {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
-      headers: { TTL: "300", Urgency: "high", "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", Authorization: ausweis(sub.endpoint, schluessel, kontakt) },
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(5_000),
+      headers: { TTL: "600", Urgency: "high", "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", Authorization: ausweis(sub.endpoint, schluessel, kontakt) },
       body: verschluesseln(JSON.stringify(inhalt), sub.keys.p256dh, sub.keys.auth),
     });
     if (!a.ok) console.error("Push abgelehnt:", new URL(sub.endpoint).hostname, a.status, (await a.text()).slice(0, 200));
-    return a.status !== 404 && a.status !== 410;
-  } catch (e) { console.error("Push nicht gesendet:", e.name); return true; }
+    if (a.ok) return "ok";
+    if (a.status === 404 || a.status === 410) return "weg";
+    return a.status === 429 || a.status >= 500 ? "nochmal" : "nein";
+  } catch (e) { console.error("Push nicht gesendet:", e.name); return "nochmal"; }
 }

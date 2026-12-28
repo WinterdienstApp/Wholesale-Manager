@@ -1,11 +1,12 @@
 // Standruf – Bestellruf zwischen zwei Ständen. Eigenständig: keine Pakete, keine Verbindung zum Großhandel.
 // Daten: eine JSON-Datei in STANDRUF_DATEN (Zugänge und Teams), Meldungen darin nur kurz.
 import http from "node:http";
-import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, appendFileSync } from "node:fs";
 import { randomBytes, randomInt, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import path from "node:path";
 import { gueltig, kennung, neueSchluessel, senden } from "./push.mjs";
+import { HERGESTELLT, NAMEN, satz, SPRACHEN } from "./texte.mjs";
 
 const hash = promisify(scrypt);
 const DIR = process.env.STANDRUF_DATEN ?? "/data/standruf";
@@ -17,6 +18,7 @@ const TAG = 86_400_000;
 const KONTAKT = process.env.STANDRUF_ADRESSE ?? "https://standruf.5-75-166-73.sslip.io";
 const datei = (n) => readFileSync(new URL(n, import.meta.url));
 const seite = datei("./index.html");
+const VERSION = createHash("sha256").update(seite).digest("hex").slice(0, 12); // offene Handys laden bei neuer Version selbst neu
 const DATEIEN = {
   "/sw.js": ["text/javascript; charset=utf-8", datei("./sw.js")],
   "/icon.png": ["image/png", datei("./icon.png")],
@@ -53,32 +55,65 @@ function begrenzen(k, max, ms) {
 const stroeme = new Map(); // Team -> Set von {res, nutzer}
 function stand(team) {
   const t = d.teams[team];
-  return { jetzt: Date.now(), meldungen: t.meldungen, mitglieder: Object.values(d.nutzer).filter((n) => n.team === team).map((n) => ({ name: n.name, inhaber: n.name === t.inhaber })) };
+  return { jetzt: Date.now(), version: VERSION, meldungen: t.meldungen, mitglieder: Object.values(d.nutzer).filter((n) => n.team === team).map((n) => ({ name: n.name, inhaber: n.name === t.inhaber })) };
 }
 function verteilen(team) {
   const text = `data: ${JSON.stringify(stand(team))}\n\n`;
   for (const s of stroeme.get(team) ?? []) s.res.write(text);
 }
-/* Mitteilungen für gesperrte Handys */
-const NAME = { zucker: "Zuckersirup", schoko: "Schokolade" };
-async function anGeraet(id, inhalt) {
-  const g = d.push[id];
-  if (g && !(await senden(g.sub, inhalt, d.vapid, KONTAKT)) && d.push[id] === g) { delete d.push[id]; sichern(); }
+/* Verlauf für die Auswertung: je Team und Monat eine Datei, eine Zeile je Änderung, die letzte Zeile einer Meldung gilt */
+const VERLAUF = path.join(DIR, "verlauf");
+mkdirSync(VERLAUF, { recursive: true });
+const monat = (ms) => new Date(ms).toISOString().slice(0, 7);
+const verlaufDatei = (team, m) => path.join(VERLAUF, `${team}-${m}.jsonl`);
+function buchen(team, m) {
+  appendFileSync(verlaufDatei(team, monat(m.at)), JSON.stringify({ id: m.id, sorte: m.sorte, text: m.text, von: m.von, at: m.at, status: m.status, um: m.um }) + "\n", { mode: 0o600 });
 }
-function mitteilen(team, rolle, inhalt) {
-  for (const [id, g] of Object.entries(d.push)) if (g.rolle === rolle && d.nutzer[g.nutzer]?.team === team) void anGeraet(id, inhalt);
+function verlauf(team, von, bis) {
+  if (!(von > 0 && bis > von && bis - von <= 32 * TAG && bis < 4e12)) throw new Fehler(400, "Ungültige Anfrage.");
+  const zeilen = new Map();
+  for (const m of new Set([monat(von), monat(bis - 1)])) {
+    const f = verlaufDatei(team, m);
+    if (!existsSync(f)) continue;
+    for (const z of readFileSync(f, "utf8").split("\n")) {
+      if (!z) continue;
+      try { const x = JSON.parse(z); if (x.at >= von && x.at < bis) zeilen.set(x.id, x); } catch { /* halbe Zeile nach Stromausfall */ }
+    }
+  }
+  return [...zeilen.values()].filter((x) => x.status !== "storno").sort((a, b) => a.at - b.at);
 }
-const neueMeldung = (m, mal) => ({ titel: `${NAME[m.sorte]} wird gebraucht`, text: mal ? `Noch offen, gemeldet von ${m.von}` : `Gemeldet von ${m.von}`, tag: m.id });
-// Solange eine Meldung offen ist: jede Minute erinnern, höchstens 5-mal
+
+/* Mitteilungen für gesperrte Handys. „inhalt“ liefert zur Sprache des Handys den Text. */
+const PAUSEN = [1000, 3000, 8000]; // bei vorübergehenden Fehlern gleich noch einmal
+async function anGeraet(id, inhalt, gilt = () => true) {
+  for (let i = 0; ; i++) {
+    const g = d.push[id];
+    if (!g || !gilt()) return;
+    const r = await senden(g.sub, inhalt(g.sprache), d.vapid, KONTAKT);
+    if (r === "weg" && d.push[id] === g) { delete d.push[id]; sichern(); }
+    if (r !== "nochmal" || i >= PAUSEN.length) return;
+    await new Promise((f) => setTimeout(f, PAUSEN[i]));
+  }
+}
+function mitteilen(team, rolle, inhalt, gilt) {
+  for (const [id, g] of Object.entries(d.push)) if (g.rolle === rolle && d.nutzer[g.nutzer]?.team === team) void anGeraet(id, inhalt, gilt);
+}
+// Jede Erinnerung hat ein eigenes Kennzeichen, damit sie nicht still die vorige ersetzt
+function rufen(team, m) {
+  const mal = m.erinnert ?? 0;
+  mitteilen(team, "1", (l) => ({ id: m.id, titel: satz(l, "ruf", m), text: satz(l, mal ? "noch" : "von", m), tag: `${m.id}-${mal}` }), () => m.status === "offen");
+}
+// Offene Meldungen: ohne Empfangsbestätigung erst alle 20 Sekunden (3-mal), sonst jede Minute; höchstens 8-mal
 const ERINNERN = Number(process.env.STANDRUF_ERINNERN_MS ?? 60_000);
 setInterval(() => {
   let neu = false;
   for (const [id, t] of Object.entries(d.teams)) for (const m of t.meldungen) {
-    const mal = m.erinnert ?? 0;
-    if (m.status === "offen" && mal < 5 && Date.now() - m.at >= (mal + 1) * ERINNERN) { m.erinnert = mal + 1; neu = true; mitteilen(id, "1", neueMeldung(m, mal + 1)); }
+    const mal = m.erinnert ?? 0, abstand = !m.empfangen && mal < 3 ? ERINNERN / 3 : ERINNERN;
+    if (m.status === "offen" && mal < 8 && Date.now() - (m.zuletzt ?? m.at) >= abstand) { m.erinnert = mal + 1; m.zuletzt = Date.now(); neu = true; rufen(id, m); }
   }
   if (neu) sichern();
-}, Math.min(5000, ERINNERN)).unref();
+}, Math.min(2000, ERINNERN / 3)).unref();
+setInterval(() => { for (const menge of stroeme.values()) for (const s of menge) s.res.write("event: puls\ndata: 1\n\n"); }, 5000).unref();
 
 function aufraeumen() {
   const jetzt = Date.now();
@@ -167,12 +202,26 @@ const wege = {
   },
   async meldung(req) {
     const n = wer(req), b = await lesen(req), t = d.teams[n.team], id = wort(b.id);
-    if (!/^[a-z0-9-]{8,40}$/.test(id) || !["zucker", "schoko"].includes(b.sorte)) throw new Fehler(400, "Ungültige Meldung.");
+    if (!/^[a-z0-9-]{8,40}$/.test(id) || !(b.sorte === "text" || Object.hasOwn(NAMEN.de, wort(b.sorte)))) throw new Fehler(400, "Ungültige Meldung.");
+    const text = b.sorte === "text" ? wort(b.text).normalize("NFC").replace(/[\p{Cc}\s]+/gu, " ").trim() : undefined;
+    if (b.sorte === "text" && !(text.length >= 1 && text.length <= 200)) throw new Fehler(400, "Der Text braucht 1 bis 200 Zeichen.");
     if (t.meldungen.some((m) => m.id === id)) return {}; // erneut gesendet: kein Doppel
     if (t.meldungen.length >= 300) throw new Fehler(429, "Zu viele Meldungen.");
-    const m = { id, sorte: b.sorte, von: n.name, at: Date.now(), status: "offen" };
+    // „gewartet“: so lange hing die Meldung schon auf dem Handy von Stand 2 fest
+    const gewartet = Number.isFinite(b.gewartet) ? Math.min(Math.max(0, Math.round(b.gewartet)), 900_000) : 0, jetzt = Date.now();
+    const m = { id, sorte: b.sorte, text, von: n.name, at: jetzt - gewartet, zuletzt: jetzt, status: "offen" };
     t.meldungen.push(m);
-    sichern(); verteilen(n.team); mitteilen(n.team, "1", neueMeldung(m, 0));
+    t.protokoll = [{ id, sorte: b.sorte, text, at: m.at, senden: gewartet, ankunft: null, weg: null }, ...(t.protokoll ?? [])].slice(0, 200);
+    buchen(n.team, m); sichern(); verteilen(n.team); rufen(n.team, m);
+    return {};
+  },
+  async empfang(req) {
+    const n = wer(req), b = await lesen(req), t = d.teams[n.team], m = t.meldungen.find((x) => x.id === b.id);
+    if (!m || m.empfangen) return {};
+    m.empfangen = Date.now();
+    const p = t.protokoll?.find((x) => x.id === m.id);
+    if (p) { p.ankunft = m.empfangen - m.at - p.senden; p.weg = b.weg === "push" ? "push" : "offen"; }
+    sichern(); verteilen(n.team);
     return {};
   },
   async status(req) {
@@ -183,8 +232,10 @@ const wege = {
     if (!Object.hasOwn(WECHSEL, wort(b.status)) || !WECHSEL[b.status].includes(vorher)) throw new Fehler(409, "Das geht bei dieser Meldung nicht mehr.");
     m.status = b.status; m.um = Date.now();
     sichern(); verteilen(n.team);
-    if (m.status === "arbeit") mitteilen(n.team, "2", { titel: `${NAME[m.sorte]} wird hergestellt`, text: "Stand 1 ist dran", tag: m.id });
-    if (m.status === "fertig") mitteilen(n.team, "2", { titel: `${NAME[m.sorte]} ist fertig`, text: "Bitte abholen", tag: m.id });
+    buchen(n.team, m);
+    const art = HERGESTELLT.includes(m.sorte) ? "arbeit" : "vor";
+    if (m.status === "arbeit") mitteilen(n.team, "2", (l) => ({ titel: satz(l, art, m), text: satz(l, "dran"), tag: m.id + "-arbeit" }), () => m.status === "arbeit");
+    if (m.status === "fertig") mitteilen(n.team, "2", (l) => ({ titel: satz(l, "fertig", m), text: satz(l, "holen"), tag: m.id + "-fertig" }), () => m.status === "fertig");
     return {};
   },
   async geraet(req) {
@@ -192,7 +243,7 @@ const wege = {
     if (!gueltig(b.sub) || !["", "1", "2"].includes(b.rolle)) throw new Fehler(400, "Dieses Gerät kann keine Mitteilungen empfangen.");
     const id = kennung(b.sub.endpoint), nutzer = schluessel(n.name);
     if (!d.push[id] && Object.values(d.push).filter((g) => g.nutzer === nutzer).length >= 10) throw new Fehler(400, "Zu viele Geräte.");
-    d.push[id] = { nutzer, rolle: b.rolle, sub: { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } } };
+    d.push[id] = { nutzer, rolle: b.rolle, sprache: SPRACHEN.includes(b.sprache) ? b.sprache : "de", sub: { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } } };
     sichern();
     return {};
   },
@@ -200,7 +251,7 @@ const wege = {
     const n = wer(req), b = await lesen(req), id = kennung(wort(b.endpoint)), nutzer = schluessel(n.name);
     if (d.push[id]?.nutzer !== nutzer) throw new Fehler(400, "Mitteilungen sind auf diesem Gerät nicht eingeschaltet.");
     begrenzen("probe:" + nutzer, 10, 600_000);
-    setTimeout(() => { if (d.push[id]?.nutzer === nutzer) void anGeraet(id, { titel: "Test geklappt", text: "So kommen Meldungen auch bei gesperrtem Handy an.", tag: "probe" }); }, 10_000).unref();
+    setTimeout(() => { if (d.push[id]?.nutzer === nutzer) void anGeraet(id, (l) => ({ titel: satz(l, "test"), text: satz(l, "testText"), tag: "probe" })); }, 10_000).unref();
     return {};
   },
   async entfernen(req) {
@@ -242,6 +293,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && Object.hasOwn(DATEIEN, p)) { res.writeHead(200, { "Content-Type": DATEIEN[p][0], "Cache-Control": "no-cache" }); return res.end(DATEIEN[p][1]); }
     if (req.method === "GET" && p === "/api/pushkey") { wer(req); return json(200, { key: d.vapid.oeffentlich }); }
+    if (req.method === "GET" && p === "/api/protokoll") return json(200, { zeilen: (d.teams[wer(req).team].protokoll ?? []).slice(0, 40) });
+    if (req.method === "GET" && p === "/api/verlauf") {
+      const n = wer(req), q = new URL(req.url, "http://x").searchParams;
+      return json(200, { zeilen: verlauf(n.team, Number(q.get("von")), Number(q.get("bis"))) });
+    }
     if (req.method === "GET" && p === "/gesund") return json(200, { ok: true });
     if (req.method === "GET" && p === "/api/ich") return json(200, profil(wer(req)));
     if (req.method === "GET" && p === "/api/ereignisse") return ereignisse(req, res);

@@ -37,9 +37,15 @@ test("Standruf: Registrierung, Meldung, Trennung der Teams, Entfernen", async ()
 
   const id = "test-0001";
   assert.equal((await post("meldung", { id, sorte: "zucker" })).code, 401);
-  await post("meldung", { id, sorte: "zucker" }, ma.c); await post("meldung", { id, sorte: "zucker" }, ma.c);
+  await post("meldung", { id, sorte: "zucker", gewartet: 5000 }, ma.c); await post("meldung", { id, sorte: "zucker" }, ma.c);
   assert.deepEqual((await stand(chef.c))!.meldungen.map((m) => [m.sorte, m.von, m.status]), [["zucker", "Ali", "offen"]]);
   assert.equal((await stand(fremd.c))!.meldungen.length, 0);
+  await post("empfang", { id, weg: "push" }, fremd.c);
+  assert.ok(!(await stand(ma.c))!.meldungen[0].empfangen);
+  await post("empfang", { id, weg: "push" }, chef.c);
+  assert.ok((await stand(ma.c))!.meldungen[0].empfangen);
+  const { zeilen } = (await (await fetch(URL_ + "/api/protokoll", { headers: { cookie: chef.c } })).json()) as any;
+  assert.equal(zeilen[0].senden, 5000); assert.equal(zeilen[0].weg, "push"); assert.ok(zeilen[0].ankunft >= 0 && zeilen[0].ankunft < 5000);
   assert.equal((await post("status", { id, status: "fertig" }, fremd.c)).code, 400);
   assert.equal((await post("status", { id, status: "arbeit" }, chef.c)).code, 200);
   assert.equal((await stand(ma.c))!.meldungen[0].status, "arbeit");
@@ -77,4 +83,23 @@ test("Standruf: Push-Verschlüsselung entspricht dem Beispiel aus RFC 8291", asy
   const key = await crypto.subtle.importKey("raw", b(k!), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]), [h, c, sig] = t!.split(".");
   assert.ok(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, b(sig!), Buffer.from(h + "." + c)));
   assert.equal(JSON.parse(b(c!).toString()).aud, "https://web.push.apple.com");
+});
+
+test("Standruf: Material, Freitext und Verlauf", async () => {
+  const a = await post("registrieren", { name: "Material", passwort: "geheim-123" }), b = await post("registrieren", { name: "Andere", passwort: "geheim-123" });
+  const lies = async (c: string, von: number, bis: number) => { const r = await fetch(`${URL_}/api/verlauf?von=${von}&bis=${bis}`, { headers: { cookie: c } }); return { code: r.status, z: ((await r.json()) as any).zeilen }; };
+  assert.equal((await post("meldung", { id: "mat-00001", sorte: "servietten" }, a.c)).code, 200);
+  assert.equal((await post("meldung", { id: "mat-00002", sorte: "text", text: "  Bitte\nWechselgeld <b> " }, a.c)).code, 200);
+  assert.equal((await post("meldung", { id: "mat-00003", sorte: "teller" }, a.c)).code, 200);
+  for (const x of [{ sorte: "text", text: "  " }, { sorte: "text", text: "x".repeat(201) }, { sorte: "toString" }]) assert.equal((await post("meldung", { id: "mat-00004", ...x }, a.c)).code, 400);
+  await post("status", { id: "mat-00001", status: "fertig" }, a.c); await post("status", { id: "mat-00003", status: "storno" }, a.c);
+  const jetzt = Date.now(), r = await lies(a.c, jetzt - 60000, jetzt + 60000);
+  assert.deepEqual(r.z.map((x: any) => [x.sorte, x.text, x.status]), [["servietten", undefined, "fertig"], ["text", "Bitte Wechselgeld <b>", "offen"]]);
+  assert.equal((await lies(b.c, jetzt - 60000, jetzt + 60000)).z.length, 0);
+  assert.equal((await lies(a.c, jetzt - 4e9, jetzt)).code, 400);
+  assert.equal((await lies("", jetzt - 60000, jetzt)).code, 401);
+  const { satz, NAMEN } = await import("../standruf/texte.mjs" as string);
+  for (const l of ["fr", "tr"]) assert.deepEqual(Object.keys(NAMEN[l]), Object.keys(NAMEN.de));
+  assert.equal(satz("tr", "fertig", { sorte: "zucker" }), "Hazır: Şerbet");
+  assert.equal(satz("toString", "ruf", { sorte: "text", text: "Eis" }), "Stand 2: Eis");
 });
