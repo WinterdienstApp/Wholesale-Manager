@@ -37,9 +37,15 @@ test("Standruf: Registrierung, Meldung, Trennung der Teams, Entfernen", async ()
 
   const id = "test-0001";
   assert.equal((await post("meldung", { id, sorte: "zucker" })).code, 401);
-  await post("meldung", { id, sorte: "zucker" }, ma.c); await post("meldung", { id, sorte: "zucker" }, ma.c);
+  await post("meldung", { id, sorte: "zucker", gewartet: 5000 }, ma.c); await post("meldung", { id, sorte: "zucker" }, ma.c);
   assert.deepEqual((await stand(chef.c))!.meldungen.map((m) => [m.sorte, m.von, m.status]), [["zucker", "Ali", "offen"]]);
   assert.equal((await stand(fremd.c))!.meldungen.length, 0);
+  await post("empfang", { id, weg: "push" }, fremd.c);
+  assert.ok(!(await stand(ma.c))!.meldungen[0].empfangen);
+  await post("empfang", { id, weg: "push" }, chef.c);
+  assert.ok((await stand(ma.c))!.meldungen[0].empfangen);
+  const { zeilen } = (await (await fetch(URL_ + "/api/protokoll", { headers: { cookie: chef.c } })).json()) as any;
+  assert.equal(zeilen[0].senden, 5000); assert.equal(zeilen[0].weg, "push"); assert.ok(zeilen[0].ankunft >= 0 && zeilen[0].ankunft < 5000);
   assert.equal((await post("status", { id, status: "fertig" }, fremd.c)).code, 400);
   assert.equal((await post("status", { id, status: "arbeit" }, chef.c)).code, 200);
   assert.equal((await stand(ma.c))!.meldungen[0].status, "arbeit");

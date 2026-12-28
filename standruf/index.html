@@ -71,6 +71,7 @@ label small{font-weight:500}
   <div id="code" style="margin:12px 0"></div><button id="teilen">Einladung verschicken</button></div>
   <div class="liste" id="leute" style="padding:0"></div>
   <p id="teamP" role="status"></p>
+  <h2>Übertragung</h2><p>So lange haben die letzten Meldungen gebraucht:</p><div class="liste" id="proto" style="padding:0"></div>
   <button id="teamZu">Zurück</button><button id="raus">Abmelden</button>
 </main>
 <main id="wahl" hidden>
@@ -136,9 +137,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ich)verbi
 
 /* Verbindung */
 function netz(t){$('netz').hidden=!t;$('netz').textContent=t||''}
-async function api(weg,daten){
+async function api(weg,daten,ms=10000){
   const o=daten?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(daten)}:{};
-  const a=await fetch('/api/'+weg,{...o,signal:AbortSignal.timeout(10000)}),j=await a.json().catch(()=>({}));
+  const a=await fetch('/api/'+weg,{...o,signal:AbortSignal.timeout(ms)}),j=await a.json().catch(()=>({}));
   if(!a.ok){if(a.status===401&&ich){zurTuer()}throw Object.assign(new Error(j.fehler||'Das hat nicht geklappt.'),{code:a.status})}
   return j;
 }
@@ -146,30 +147,41 @@ function verbinden(){
   quelle?.close();if(!ich)return;letzte=Date.now();
   const q=quelle=new EventSource('/api/ereignisse');
   q.onmessage=e=>{letzte=Date.now();versatz=0;const s=JSON.parse(e.data);versatz=s.jetzt-Date.now();netz('');neu(s)};
+  q.addEventListener('puls',()=>{letzte=Date.now()});
   q.onerror=()=>{if(q!==quelle)return;netz('Keine Verbindung. Meldungen kommen gerade nicht an.');if(q.readyState===2)pruefen()};
 }
 async function pruefen(){try{await api('ich');setTimeout(()=>{if(ich&&quelle?.readyState===2)verbinden()},3000)}catch(e){if(e.code!==401)setTimeout(()=>{if(ich)pruefen()},4000)}}
-/* Der Server meldet sich alle 15 Sekunden. Bleibt er still, neu verbinden. */
-setInterval(()=>{if(ich&&Date.now()-letzte>35000){netz('Keine Verbindung. Meldungen kommen gerade nicht an.');verbinden()}},5000);
+/* Der Server meldet sich alle 5 Sekunden. Bleibt er still, neu verbinden. */
+setInterval(()=>{if(ich&&Date.now()-letzte>13000){netz('Keine Verbindung. Meldungen kommen gerade nicht an.');verbinden()}},2000);
 addEventListener('offline',()=>{if(ich)netz('Kein Internet. Meldungen kommen gerade nicht an.')});
 addEventListener('online',()=>{if(ich)verbinden()});
 
-async function melden(sorte){
-  const id=Date.now()+'-'+Math.random().toString(36).slice(2,7),m={id,sorte,at:Date.now()+versatz,status:'offen'};
-  sende.set(id,{...m,status:'sendet'});malen();
-  absenden(m);
+/* Ausgang: Meldungen bleiben auf dem Handy, bis der Server sie bestätigt hat */
+const AUFGEBEN=600000,offenSenden=new Set();
+function ablegen(){try{localStorage.ausgang=JSON.stringify([...sende.values()].map(({id,sorte,los})=>({id,sorte,los})))}catch{}}
+function ausgangLaden(){try{for(const m of JSON.parse(localStorage.ausgang||'[]'))if(NAME[m.sorte]&&!sende.has(m.id)){sende.set(m.id,{...m,at:m.los,status:'haengt'});absenden(m.id)}}catch{}}
+function melden(sorte){
+  const id=Date.now()+'-'+Math.random().toString(36).slice(2,7),los=Date.now();
+  sende.set(id,{id,sorte,los,at:los+versatz,status:'sendet'});ablegen();malen();absenden(id);
 }
-async function absenden(m){
-  sende.set(m.id,{...m,status:'sendet'});malen();
-  try{await api('meldung',{id:m.id,sorte:m.sorte});sende.delete(m.id);
-    if(!alle.some(a=>a.id===m.id))alle.unshift(m)}
-  catch{if(alle.some(a=>a.id===m.id))sende.delete(m.id);else sende.set(m.id,{...m,status:'fehler'})}
-  malen();
+async function absenden(id){
+  if(offenSenden.has(id))return;offenSenden.add(id);
+  while(ich&&sende.has(id)){
+    const m=sende.get(id),alt=Date.now()-m.los;
+    if(alt>AUFGEBEN){m.status='fehler';malen();break}
+    try{await api('meldung',{id,sorte:m.sorte,gewartet:alt},5000);sende.delete(id);
+      if(!alle.some(a=>a.id===id))alle.unshift({id,sorte:m.sorte,at:m.at,status:'offen'});ablegen();malen();break}
+    catch(x){if(!sende.has(id))break;
+      if(x.code>=400&&x.code<500){m.status='fehler';malen();break}
+      m.status='haengt';malen();await new Promise(r=>setTimeout(r,2000))}
+  }
+  offenSenden.delete(id);
 }
 async function status(id,s,b){
   if(b)b.disabled=true;
-  try{await api('status',{id,status:s})}
-  catch{if(b)b.disabled=false;netz('Das hat nicht geklappt. Bitte noch einmal tippen.')}
+  for(let i=0;;i++)try{await api('status',{id,status:s},5000);netz('');return}
+  catch(x){if(i<4&&!(x.code>=400&&x.code<500)){netz('Schlechtes Netz. Wird noch einmal gesendet …');await new Promise(r=>setTimeout(r,1500));continue}
+    if(b)b.disabled=false;netz(x.code===409?x.message:'Das hat nicht geklappt. Bitte noch einmal tippen.');return}
 }
 
 /* Anzeige */
@@ -198,20 +210,23 @@ function malen(){
     $('hinweis').textContent='Noch nichts gemeldet.';$('hinweis').hidden=z.length>0;
     $('l2').replaceChildren(...z.map(m=>{
       const r=el('div','zeile'+(m.status==='fertig'||m.status==='arbeit'?' '+m.status:'')),d=el('div');
-      const t={sendet:'Wird gesendet …',fehler:'Nicht angekommen',offen:'Bei Stand 1, '+seit(m.at),arbeit:'Wird gerade hergestellt',fertig:'Fertig, bitte abholen'}[m.status];
+      const t={sendet:'Wird gesendet …',haengt:'Schlechtes Netz, wird weiter gesendet. Handy bitte offen lassen.',fehler:'Nicht angekommen',offen:(m.empfangen?'Auf dem Handy von Stand 1, ':'Gesendet, noch nicht auf dem Handy von Stand 1, ')+seit(m.at),arbeit:'Wird gerade hergestellt',fertig:'Fertig, bitte abholen'}[m.status];
       d.append(el('b','',NAME[m.sorte]),el('span','',t));r.append(el('i',m.sorte),d);
       if(m.status==='offen'){const b=el('button','','Stornieren');b.onclick=()=>status(m.id,'storno',b);r.append(b)}
-      if(m.status==='fehler'){const b=el('button','','Nochmal');b.onclick=()=>absenden({id:m.id,sorte:m.sorte,at:m.at});r.append(b)}
+      if(m.status==='fehler'){const b=el('button','','Nochmal');b.onclick=()=>{const x=sende.get(m.id);if(!x)return;x.los=Date.now();x.at=x.los+versatz;x.status='sendet';ablegen();malen();absenden(x.id)};r.append(b)}
       return r}));
   }
 }
+const bestaetigt=new Set();
 function neu(s){
   geladen=true;leute=s.mitglieder;alle=s.meldungen.filter(m=>NAME[m.sorte]);
   const jetzt=new Map(alle.map(m=>[m.id,m.status]));
   if(rolle==='1'&&alle.some(m=>m.status==='offen'&&(!bekannt||!bekannt.has(m.id))))klang([880,1175,1480],3);
   if(rolle==='2'&&bekannt&&alle.some(m=>m.status==='fertig'&&['offen','arbeit'].includes(bekannt.get(m.id))))klang([660,990],2);
   else if(rolle==='2'&&bekannt&&alle.some(m=>m.status==='arbeit'&&bekannt.get(m.id)==='offen'))klang([660],1);
-  for(const id of jetzt.keys())sende.delete(id);bekannt=jetzt;malen();if(!$('team').hidden)teamMalen();
+  let weg=false;for(const id of jetzt.keys())weg=sende.delete(id)||weg;if(weg)ablegen();
+  if(rolle==='1'&&!document.hidden)for(const m of alle)if(m.status==='offen'&&!m.empfangen&&!bestaetigt.has(m.id)){bestaetigt.add(m.id);api('empfang',{id:m.id}).catch(()=>bestaetigt.delete(m.id))}
+  bekannt=jetzt;malen();if(!$('team').hidden)teamMalen();
 }
 function start(r){
   rolle=r;merke(r);geraet();pushMalen();wecken();wach();zeige('s'+r);malen();
@@ -263,8 +278,8 @@ function zeige(id){for(const m of document.querySelectorAll('main'))m.hidden=m.i
 function modus(n){neuKonto=n;$('fehler').hidden=true;$('tcL').hidden=$('pwH').hidden=!n;$('pw').autocomplete=n?'new-password':'current-password';
   $('ab').textContent=n?'Registrieren':'Anmelden';$('um').textContent=n?'Ich habe schon einen Zugang':'Neu hier? Registrieren';
   $('tuerP').textContent=n?'Leg dir einen Zugang an. Du brauchst nur einen Namen und ein Passwort.':'Melde dich mit deinem Namen und Passwort an.'}
-function zurTuer(){ich=null;rolle='';alle=[];bekannt=null;geladen=false;sende.clear();quelle?.close();quelle=null;netz('');merke('');abo=null;pushMalen();modus(false);zeige('tuer')}
-function drin(p){ich=p;$('werbin').textContent='Angemeldet als '+p.name;$('pw').value='';verbinden();const g=gemerkt();if(g==='1'||g==='2')start(g);else zeige('wahl');pushStart()}
+function zurTuer(){ich=null;rolle='';alle=[];bekannt=null;geladen=false;sende.clear();ablegen();quelle?.close();quelle=null;netz('');merke('');abo=null;pushMalen();modus(false);zeige('tuer')}
+function drin(p){ich=p;$('werbin').textContent='Angemeldet als '+p.name;$('pw').value='';verbinden();const g=gemerkt();if(g==='1'||g==='2')start(g);else zeige('wahl');pushStart();ausgangLaden()}
 $('um').onclick=()=>modus(!neuKonto);
 $('f').onsubmit=async e=>{e.preventDefault();$('ab').disabled=true;$('fehler').hidden=true;
   const d={name:$('name').value,passwort:$('pw').value};if(neuKonto)d.code=$('tc').value;
@@ -277,7 +292,14 @@ function teamMalen(){$('nurInhaber').hidden=!ich.inhaber;$('code').textContent=i
     if(ich.inhaber&&!l.inhaber){const b=el('button','','Entfernen');b.onclick=async()=>{if(b.textContent!=='Wirklich?'){b.textContent='Wirklich?';return}
       try{ich=await api('entfernen',{name:l.name});$('teamP').textContent=l.name+' ist entfernt. Es gilt ein neuer Code.';teamMalen()}catch(x){$('teamP').textContent=x.message}};r.append(b)}
     return r}))}
-function teamAuf(){$('teamP').textContent='';teamMalen();zeige('team')}
+const dauer=ms=>ms<1000?'unter 1 Sek.':ms<120000?Math.round(ms/1000)+' Sek.':Math.round(ms/60000)+' Min.';
+async function protokoll(){
+  try{const {zeilen}=await api('protokoll');
+    $('proto').replaceChildren(...(zeilen.length?zeilen.map(z=>{const r=el('div','zeile'),d=el('div');
+      d.append(el('b','',new Date(z.at).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})+' '+NAME[z.sorte]),
+        el('span','','Senden: '+dauer(z.senden)+' Ankunft bei Stand 1: '+(z.ankunft==null?'nicht bestätigt.':dauer(z.ankunft)+(z.weg==='push'?' (Mitteilung)':' (Seite offen)'))));
+      r.append(el('i',z.sorte),d);return r}):[el('p','','Noch keine Meldungen.')]))}catch{$('proto').textContent='Gerade nicht abrufbar.'}}
+function teamAuf(){protokoll();$('teamP').textContent='';teamMalen();zeige('team')}
 $('teamAuf').onclick=teamAuf;$('teamZu').onclick=()=>zeige('wahl');
 $('teilen').onclick=async()=>{const u=location.origin+'/#'+ich.code,t='Hier kannst du dich für unseren Stand registrieren: '+u;
   try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);$('teamP').textContent='Einladung kopiert.'}}catch(x){if(x.name!=='AbortError')$('teamP').textContent=u}};
